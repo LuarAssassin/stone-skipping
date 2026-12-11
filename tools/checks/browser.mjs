@@ -18,8 +18,8 @@ const fujiModel = '/assets/scenes/fuji/mount_fuji_peak.glb';
 const record = { skips: 300, distance: 48 };
 const launch = { speed: 8, elevation: -20, tilt: 40, spin: 18, direction: 0, roll: 27 };
 const snapshot = { version: 1, seed: 2026, temperature: 0, target: launch, sampled: launch };
-const timeout = 90_000;
 const angle = process.env.STONE_SMOKE_ANGLE ?? (process.platform === 'darwin' ? 'metal' : 'swiftshader');
+const timeout = angle === 'swiftshader' ? 300_000 : 90_000;
 
 // Serve the actual build, with a per-run loopback port.
 async function serveBuild() {
@@ -125,7 +125,7 @@ async function mobile() {
         const collection = () => page.evaluate(() => localStorage.getItem('stone-skipping-box-v1'));
         const settledCollection = await collection();
         assert.ok(settledCollection);
-        await page.locator('body[data-throw-hud="replay"]').waitFor({ timeout: 10_000 });
+        await hud(page, 'replay');
         assert.equal(await page.locator('#playback').inputValue(), 'slow');
         assert.equal(await page.locator('#view').inputValue(), 'course');
         await hud(page, 'result');
