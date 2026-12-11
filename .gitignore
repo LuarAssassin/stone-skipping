@@ -5,7 +5,6 @@ dist-xhs.zip
 *.log
 /public/assets/stone.glb
 .DS_Store
-.eta/
 .env
 .env.*
 *.local

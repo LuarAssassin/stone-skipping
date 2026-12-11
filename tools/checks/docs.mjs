@@ -70,9 +70,10 @@ function validateLink(source, { url, position }) {
     }
 }
 
+const docsDir = resolve(root, 'docs');
 const files = [
     ...readdirSync(root).filter(file => extname(file) === '.md').map(file => resolve(root, file)),
-    ...collectMarkdown(resolve(root, 'docs'), 1),
+    ...(existsSync(docsDir) ? collectMarkdown(docsDir, 1) : []),
 ];
 for (const file of files) {
     walk(readDocument(file).tree, node => {
