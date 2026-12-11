@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGlbAsset, resolveAssetUrl } from '../adapters/asset-transport';
+import { parseShoreBedManifest } from './asset-manifests';
 import { loadOptionalAsset } from './optional-asset';
 import { getSceneTheme, themeSunDirection, type SceneTheme } from './themes';
 import { getWeatherPreset, type WeatherPreset } from './weather';
-
 const defaultTheme = getSceneTheme('sunset');
 
 /** Off-axis low golden-hour sun (~9.5° elevation, ~-26.5° azimuth off +X throw axis).
@@ -434,7 +435,7 @@ function createHorizonPanorama(initialTheme: SceneTheme) {
         const url = cfg.textureUrl;
         const existing = pending.get(url);
         if (existing) return existing;
-        const loading = loadOptionalAsset(loader.loadAsync(url)).then(tex => {
+        const loading = loadOptionalAsset(loader.loadAsync(resolveAssetUrl(url))).then(tex => {
             pending.delete(url);
             if (!tex) return;
             tex.wrapS = THREE.RepeatWrapping;
@@ -638,20 +639,6 @@ function createShoreGravelTextures() {
     };
 }
 
-interface ShoreBedManifest {
-    tileSizeMeters?: number;
-    textures?: {
-        albedo?: string;
-        normal?: string;
-        roughness?: string;
-        ao?: string;
-    };
-    pebbles?: Array<{
-        id: string;
-        glbPath: string;
-    }>;
-}
-
 /** Hot-upgrade the procedural shore bed with Codex's Blender Cycles 2K seamless PBR gravel textures
  *  and use the 6 baked-PBR pebble meshes ONLY for distant outer-bank framing cobbles (never in the
  *  clickable foraging foreground, so every 3D stone within reach is 100% pickable). */
@@ -665,18 +652,18 @@ function hydrateBlenderShoreBed(
     outerColors: THREE.Color[]
 ) {
     if (typeof fetch === 'undefined') return;
-    return loadOptionalAsset(fetch('/assets/shore/manifest.json')
-        .then(res => res.ok ? res.json() as Promise<ShoreBedManifest> : undefined))
+    return loadOptionalAsset(fetch(resolveAssetUrl('/assets/shore/manifest.json'))
+        .then(async res => res.ok ? parseShoreBedManifest(await res.json()) : undefined))
         .then(async manifest => {
             if (!manifest) return;
-            const tileMeters = Math.max(0.4, manifest.tileSizeMeters ?? 1.2);
+            const tileMeters = Math.max(0.4, manifest.tileSizeMeters);
             const repX = widthX / tileMeters;
             const repZ = widthZ / tileMeters;
             const texLoader = new THREE.TextureLoader();
 
             const loadTile = async (url: string | undefined, isSrgb: boolean, apply: (t: THREE.Texture) => void) => {
                 if (!url) return;
-                const tex = await loadOptionalAsset(texLoader.loadAsync(url));
+                const tex = await loadOptionalAsset(texLoader.loadAsync(resolveAssetUrl(url)));
                 if (!tex) return;
                 tex.wrapS = THREE.RepeatWrapping;
                 tex.wrapT = THREE.RepeatWrapping;
@@ -713,11 +700,11 @@ function hydrateBlenderShoreBed(
                 }));
             }
 
-            if (Array.isArray(manifest.pebbles) && manifest.pebbles.length > 0 && outerMatrices.length > 0) {
+            if (manifest.pebbles.length > 0 && outerMatrices.length > 0) {
                 const gltfLoader = new GLTFLoader();
                 assets.push(Promise.all(
-                    manifest.pebbles.map(async p => {
-                        const gltf = await loadOptionalAsset(gltfLoader.loadAsync(p.glbPath));
+                    manifest.pebbles.map(async path => {
+                        const gltf = await loadOptionalAsset(loadGlbAsset(gltfLoader, path));
                         let found: { geom: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | undefined;
                         gltf?.scene.traverse(obj => {
                             if (!found && obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {

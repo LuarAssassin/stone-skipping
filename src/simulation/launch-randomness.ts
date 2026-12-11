@@ -1,4 +1,6 @@
+import { isFiniteNumber, isRecord } from '../data/validation';
 import type { Launch } from './physics';
+import { isStoneSpec } from './stone-data';
 import { validateVisual, type VisualSettings } from './visual-variation';
 import type { StoneSpec } from './stones';
 
@@ -28,11 +30,25 @@ export function sampleThrow(target:Launch,temperature:number,seed:number,stone?:
  return {version:1,seed,temperature,target:{...target},sampled,...(stone?{stone:{...stone}}:{})};
 }
 export function replayLaunch(snapshot:ThrowSnapshot):Launch {return {...snapshot.sampled};}
+
+function isLaunch(value: unknown): value is Launch {
+    return isRecord(value) && Object.keys(AMPLITUDES).every(key => isFiniteNumber(value[key]))
+        && (value.roll === undefined || isFiniteNumber(value.roll));
+}
+
 export function parseSnapshot(json:string):ThrowSnapshot {
- const value=JSON.parse(json) as ThrowSnapshot;
- if(value.version!==1)throw new Error('Unsupported snapshot version');
- const expected=sampleThrow(value.target,value.temperature,value.seed,value.stone);
- if(!value.sampled||(Object.keys(AMPLITUDES) as (keyof typeof AMPLITUDES)[]).some(key=>expected.sampled[key]!==value.sampled[key])||expected.sampled.roll!==value.sampled.roll)throw new Error('Snapshot sampled launch mismatch');
- if(value.visual!==undefined)expected.visual=validateVisual(value.visual);
- return expected;
+    const value: unknown = JSON.parse(json);
+    if (!isRecord(value) || value.version !== 1) throw new Error('Unsupported snapshot version');
+    const { target, sampled, temperature, seed, stone, visual } = value;
+    if (!isLaunch(target) || !isLaunch(sampled) || !isFiniteNumber(temperature) || !isFiniteNumber(seed)) {
+        throw new Error('Invalid snapshot launch or seed');
+    }
+    if (stone !== undefined && !isStoneSpec(stone)) throw new Error('Invalid snapshot stone');
+    const expected = sampleThrow(target, temperature, seed, stone);
+    const keys = Object.keys(AMPLITUDES) as (keyof typeof AMPLITUDES)[];
+    if (keys.some(key => expected.sampled[key] !== sampled[key]) || expected.sampled.roll !== sampled.roll) {
+        throw new Error('Snapshot sampled launch mismatch');
+    }
+    if (visual !== undefined) expected.visual = validateVisual(visual);
+    return expected;
 }

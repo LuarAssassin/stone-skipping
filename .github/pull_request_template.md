@@ -2,9 +2,8 @@
 <!-- 简述改了什么、为什么这么改 -->
 
 ## 本地验证
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] `npm run build`
+- [ ] `npm run check`
+- [ ] `npm run check:browser`，或说明此项不适用的原因
 
 ## 视觉 / 声学 / 物理验收
 <!-- 若涉及渲染、镜头、音频或物理改动，请注明实测场景、参数或附截图/录屏 -->

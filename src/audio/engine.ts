@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { fetchAudioArrayBuffer } from '../adapters/asset-transport';
+import { readStoredString, writeStoredString } from '../adapters/xhs-bridge';
 import type { Contact } from '../simulation/physics';
 import type { ReplayMode } from '../app/session';
-
+import { createLakeReverbImpulse, triggerDropletPatter, triggerPerfectReleaseChime } from './perfect-chime';
 const MUTE_STORAGE_KEY = 'stone-skipping-muted-v1';
 
 type SampleKey =
@@ -78,26 +80,6 @@ function detectOnsetSeconds(buffer: AudioBuffer): number {
     return 0;
 }
 
-/** Generate a lightweight open-water horizon stereo reverb impulse response. */
-function createLakeReverbImpulse(ctx: AudioContext): AudioBuffer {
-    const duration = 1.6;
-    const length = Math.floor(ctx.sampleRate * duration);
-    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-        const out = impulse.getChannelData(ch);
-        let lp = 0;
-        for (let i = 0; i < length; i++) {
-            const t = i / length;
-            const env = Math.pow(1 - t, 2.8) * (0.25 + 0.75 * Math.min(1, t * 28));
-            const white = Math.random() * 2 - 1;
-            const alpha = 0.24 - 0.16 * t;
-            lp += (white - lp) * alpha;
-            out[i] = lp * env;
-        }
-    }
-    return impulse;
-}
-
 /** Fallback procedural soft pink-like noise buffer if MP3s are still loading or unavailable. */
 function createNoiseBuffer(ctx: AudioContext, seconds = 2): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * seconds);
@@ -115,11 +97,7 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 2): AudioBuffer {
 }
 
 function loadMutedPreference(): boolean {
-    try {
-        return localStorage.getItem(MUTE_STORAGE_KEY) === '1';
-    } catch {
-        return false;
-    }
+    return readStoredString(MUTE_STORAGE_KEY) === '1';
 }
 
 /** Compute physically grounded sink audibility [0..1] from entry velocity vector & prior skip count.
@@ -169,11 +147,7 @@ export class CinemaAudioEngine {
 
     setMuted(value: boolean) {
         this.muted = value;
-        try {
-            localStorage.setItem(MUTE_STORAGE_KEY, value ? '1' : '0');
-        } catch {
-            // ignore
-        }
+        writeStoredString(MUTE_STORAGE_KEY, value ? '1' : '0');
         if (this.ctx && this.masterGain) {
             const now = this.ctx.currentTime;
             this.masterGain.gain.cancelScheduledValues(now);
@@ -189,7 +163,8 @@ export class CinemaAudioEngine {
 
     unlock() {
         if (typeof window === 'undefined') return;
-        const AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const browser: Window & { webkitAudioContext?: typeof AudioContext } = window;
+        const AudioCtor = window.AudioContext ?? browser.webkitAudioContext;
         if (!AudioCtor) return;
 
         if (!this.ctx) {
@@ -250,9 +225,8 @@ export class CinemaAudioEngine {
         await Promise.all(
             (Object.keys(SAMPLE_URLS) as SampleKey[]).map(async key => {
                 try {
-                    const res = await fetch(SAMPLE_URLS[key]);
-                    if (!res.ok) return;
-                    const arrayBuf = await res.arrayBuffer();
+                    const arrayBuf = await fetchAudioArrayBuffer(SAMPLE_URLS[key]);
+                    if (!arrayBuf) return;
                     const buffer = await ctx.decodeAudioData(arrayBuf);
                     const onset = key === 'ambience' ? 0 : detectOnsetSeconds(buffer);
                     this.samples.set(key, { buffer, onset });
@@ -435,6 +409,18 @@ export class CinemaAudioEngine {
             osc.start(now + offset);
             osc.stop(now + offset + 0.042);
         }
+    }
+
+    playPerfectRelease() {
+        if (this.muted || !this.ctx || !this.sfxGain) return;
+        triggerPerfectReleaseChime(this.ctx, this.sfxGain, this.reverbConvolver);
+    }
+
+    playDropletPatter(amplitude: number, distMeters: number) {
+        if (this.muted || !this.ctx || !this.sfxGain) return;
+        const rateScale = this.currentMode === 'bullet' ? 0.55 : this.currentMode === 'slow' ? 0.78 : 1.0;
+        const atten = 1 / (1 + Math.max(0, distMeters) * 0.14);
+        triggerDropletPatter(this.ctx, this.sfxGain, this.reverbConvolver, amplitude * 24 * atten, rateScale);
     }
 
     playThrow(speed: number, stoneMass = 0.06) {

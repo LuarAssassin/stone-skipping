@@ -2,14 +2,22 @@
   "name": "stone-skipping",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "predev": "node tools/prepare-assets.mjs",
     "prebuild": "node tools/prepare-assets.mjs",
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "build:xhs": "npm run typecheck && node tools/build-xhs.mjs",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.boundaries.json",
     "test": "tsx --test tests/*.test.ts",
+    "check": "npm run check:docs && npm run check:source && npm test && npm run build",
+    "check:docs": "node tools/checks/docs.mjs",
+    "check:source": "node tools/checks/source.mjs",
+    "check:browser": "node tools/checks/browser.mjs",
+    "check:xhs": "node tools/checks/xhs.mjs",
+    "check:xhs:browser": "node tools/checks/xhs-browser.mjs",
     "sweep": "tsx tools/sweep.ts",
     "sweep:variation": "tsx tools/variation-sweep.ts",
     "calibrate": "tsx tools/contact-calibration.ts"
@@ -18,10 +26,14 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.15",
+    "@types/node": "^26.6.11",
     "@types/three": "^0.180.0",
-    "@types/node": "^26.6.6",
+    "github-slugger": "^2.0.0",
+    "mdast-util-from-markdown": "^2.1.0",
+    "playwright": "^1.65.1",
+    "tsx": "^4.20.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "tsx": "^4.20.0"
+    "vite": "^8.4.1"
   }
 }

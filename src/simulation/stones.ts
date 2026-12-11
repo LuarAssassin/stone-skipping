@@ -1,78 +1,6 @@
-export type StoneRarity = 'common' | 'usable' | 'fine' | 'rare';
+import type { ManifestStoneEntry, StoneArchetype, StoneRarity, StoneSpec } from './stone-types';
 
-export interface StoneSpec {
-    id: string;
-    archetypeId: string;
-    name: string;
-    rarity: StoneRarity;
-    rarityLabel: string;
-    feel: string;
-    /** Semi-axes in metres: length a, width b, half-thickness h */
-    a: number;
-    b: number;
-    h: number;
-    mass: number;
-    density: number;
-    dragScale: number;
-    wobble: number;
-    roughness: number;
-    colorHex: string;
-    irregularity: number;
-    seed: number;
-    glbPath?: string;
-    variant?: number;
-    bestSkips?: number;
-    bestDistance?: number;
-}
-
-export interface StoneArchetype {
-    archetypeId: string;
-    name: string;
-    rarity: StoneRarity;
-    rarityLabel: string;
-    feel: string;
-    a: number;
-    b: number;
-    h: number;
-    mass: number;
-    density: number;
-    dragScale: number;
-    wobble: number;
-    roughness: number;
-    colorHex: string;
-    irregularity: number;
-    glbPath?: string;
-}
-
-export interface ManifestStoneEntry {
-    id: string;
-    archetypeId: string;
-    variant: number;
-    name: string;
-    rarity: StoneRarity;
-    rarityLabel: string;
-    feel: string;
-    glbPath: string;
-    a: number;
-    b: number;
-    h: number;
-    volumeM3: number;
-    density: number;
-    mass: number;
-    dragScale: number;
-    wobble: number;
-    roughness: number;
-    colorHex: string;
-    triangles: number;
-    fileBytes: number;
-}
-
-export interface StoneManifest {
-    version: number;
-    generatedAt: string;
-    count: number;
-    stones: ManifestStoneEntry[];
-}
+export type { ManifestStoneEntry, StoneArchetype, StoneManifest, StoneRarity, StoneSpec } from './stone-types';
 
 /** Baseline stone matching exact original physical constants (80 × 60 × 9 mm, 59.94 g). */
 export const STANDARD_STONE: Readonly<StoneSpec> = Object.freeze({
@@ -233,8 +161,6 @@ export const STONE_ARCHETYPES: readonly StoneArchetype[] = [
 
 export const MAX_COLLECTION_SIZE = 8;
 
-const STORAGE_KEY = 'stone-skipping-box-v1';
-
 const IRREGULARITY_BY_ARCHETYPE = new Map(STONE_ARCHETYPES.map(a => [a.archetypeId, a.irregularity]));
 
 function mulberry32(seed: number) {
@@ -269,30 +195,6 @@ export function stoneFromManifestEntry(entry: ManifestStoneEntry, instanceSeed: 
         seed: instanceSeed >>> 0,
         glbPath: entry.glbPath,
     };
-}
-
-let cachedCatalog: ManifestStoneEntry[] | null = null;
-let catalogPromise: Promise<ManifestStoneEntry[]> | null = null;
-
-/** Load the 36 baked Blender stones from `/assets/stones/manifest.json` (with safe empty fallback). */
-export function loadStoneManifest(url = '/assets/stones/manifest.json'): Promise<ManifestStoneEntry[]> {
-    if (cachedCatalog) return Promise.resolve(cachedCatalog);
-    if (catalogPromise) return catalogPromise;
-    catalogPromise = (async () => {
-        try {
-            const res = await fetch(url);
-            if (!res.ok) return [];
-            const data = (await res.json()) as Partial<StoneManifest>;
-            if (Array.isArray(data.stones) && data.stones.length > 0) {
-                cachedCatalog = data.stones;
-                return cachedCatalog;
-            }
-        } catch {
-            // Fall back to procedural archetypes
-        }
-        return [];
-    })();
-    return catalogPromise;
 }
 
 export function instantiateStone(archetype: StoneArchetype, seed: number, exact = false): StoneSpec {
@@ -429,118 +331,4 @@ export function forageShoreStones(
 
 export function formatStoneDimensions(stone: StoneSpec): string {
     return `${Math.round(stone.a * 2000)} × ${Math.round(stone.b * 2000)} × ${(stone.h * 2000).toFixed(1)} mm · ${Math.round(stone.mass * 1000)} g`;
-}
-
-interface StoredCollection {
-    stones: StoneSpec[];
-    equippedId: string;
-    careerSkips: number;
-}
-
-export class StoneBox {
-    stones: StoneSpec[] = [{ ...STANDARD_STONE }];
-    equippedId: string = STANDARD_STONE.id;
-    careerSkips = 0;
-    /** Temporary stone picked from shore for a single try (not yet saved in collection). */
-    ephemeral?: StoneSpec;
-
-    constructor(persist = true) {
-        if (persist) this.load();
-    }
-
-    get equipped(): StoneSpec {
-        if (this.ephemeral) return this.ephemeral;
-        return this.stones.find(s => s.id === this.equippedId) ?? this.stones[0] ?? { ...STANDARD_STONE };
-    }
-
-    get isUsingEphemeral(): boolean {
-        return this.ephemeral !== undefined;
-    }
-
-    equipSaved(id: string): StoneSpec | undefined {
-        const found = this.stones.find(s => s.id === id);
-        if (!found) return undefined;
-        this.ephemeral = undefined;
-        this.equippedId = found.id;
-        this.save();
-        return found;
-    }
-
-    equipEphemeral(stone: StoneSpec) {
-        this.ephemeral = { ...stone };
-    }
-
-    collect(stone: StoneSpec): { ok: boolean; reason?: string } {
-        if (this.stones.some(s => s.id === stone.id)) {
-            this.equipSaved(stone.id);
-            return { ok: true };
-        }
-        if (this.stones.length >= MAX_COLLECTION_SIZE) {
-            return { ok: false, reason: `石匣已满（最多 ${MAX_COLLECTION_SIZE} 块），请先放回一块` };
-        }
-        const copy = { ...stone };
-        this.stones.push(copy);
-        this.ephemeral = undefined;
-        this.equippedId = copy.id;
-        this.save();
-        return { ok: true };
-    }
-
-    remove(id: string): boolean {
-        if (this.stones.length <= 1) return false;
-        const idx = this.stones.findIndex(s => s.id === id);
-        if (idx < 0) return false;
-        this.stones.splice(idx, 1);
-        if (this.equippedId === id) {
-            this.equippedId = this.stones[0].id;
-        }
-        this.save();
-        return true;
-    }
-
-    recordResult(stoneId: string, skips: number, distance: number) {
-        this.careerSkips += Math.max(0, skips);
-        const saved = this.stones.find(s => s.id === stoneId);
-        if (saved) {
-            if (skips > (saved.bestSkips ?? 0) || (skips === (saved.bestSkips ?? 0) && distance > (saved.bestDistance ?? 0))) {
-                saved.bestSkips = skips;
-                saved.bestDistance = Number(distance.toFixed(2));
-            }
-        }
-        this.save();
-    }
-
-    private load() {
-        try {
-            if (typeof localStorage === 'undefined') return;
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return;
-            const parsed = JSON.parse(raw) as Partial<StoredCollection>;
-            if (Array.isArray(parsed.stones) && parsed.stones.length > 0) {
-                this.stones = parsed.stones.slice(0, MAX_COLLECTION_SIZE);
-                this.equippedId = typeof parsed.equippedId === 'string' && this.stones.some(s => s.id === parsed.equippedId)
-                    ? parsed.equippedId
-                    : this.stones[0].id;
-            }
-            if (Number.isFinite(parsed.careerSkips)) {
-                this.careerSkips = Math.max(0, Math.floor(parsed.careerSkips!));
-            }
-        } catch {
-            // ignore corrupted storage
-        }
-    }
-
-    private save() {
-        try {
-            if (typeof localStorage === 'undefined') return;
-            const payload: StoredCollection = {
-                stones: this.stones,
-                equippedId: this.equippedId,
-                careerSkips: this.careerSkips,
-            };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        } catch {
-            // ignore storage errors
-        }
-    }
 }

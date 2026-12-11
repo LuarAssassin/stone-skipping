@@ -36,6 +36,13 @@ function wristRelease(phase: number, cursor: number): WristRelease {
     return { cursor, timing: phase - previousEnd <= 2 + ENTER_PHASE - phase ? 'late' : 'early' };
 }
 
+export type AimEntryZone = 'close' | 'optimal' | 'far';
+
+export interface AimEntryGuide {
+    distance: number;
+    zone: AimEntryZone;
+}
+
 export interface PullPreview {
     target: Launch;
     power: number;
@@ -45,10 +52,12 @@ export interface PullPreview {
     wristRelease?: WristRelease;
     temperatureScale: number;
     isPullActive: boolean;
+    aimGuide?: AimEntryGuide;
 }
 
 /** Intuitive pull-back & release lake gesture with dynamic wrist-snap sweet spot.
  *  - Pull down (back): smoothly scales launch speed from 6.5 to 25.5 m/s
+ *  - Hold in place: gradually charges up to the same full power
  *  - Drag left / right: directly steers horizontal direction (-35°..35°)
  *  - Wrist cursor: glides back-and-forth while charged; releasing in the golden sweet-spot
  *    maximizes wrist spin and tightens release jitter without altering physics rules. */
@@ -95,9 +104,9 @@ export class PullThrowGesture {
         const pullY = Math.max(0, active.point.y - active.origin.y);
         const dx = active.point.x - active.origin.x;
 
-        // Primary control: pull-back distance; fallback: gentle hold charge if user doesn't drag down
+        // Pull distance sets the power when dragging; otherwise time charges the throw.
         const pullPower = clamp(pullY / MAX_PULL_DISTANCE, 0, 1);
-        const holdFallback = clamp((duration - 140) / 1500, 0, 0.58);
+        const holdFallback = clamp((duration - 140) / 1500, 0, 1);
         const power = pullY >= MIN_PULL_DISTANCE ? pullPower : Math.max(pullPower, holdFallback);
         const isPullActive = pullY >= MIN_PULL_DISTANCE || duration >= MIN_HOLD_FALLBACK_MS;
 

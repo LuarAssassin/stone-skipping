@@ -5,12 +5,12 @@ import { loadOptionalAsset } from './optional-asset';
 import {
     forageShoreStones,
     formatStoneDimensions,
-    loadStoneManifest,
     MAX_COLLECTION_SIZE,
     type ManifestStoneEntry,
-    type StoneBox,
     type StoneSpec,
 } from '../simulation/stones';
+import type { StoneBox } from '../simulation/stone-box';
+import { loadStoneManifest } from '../adapters/stone-catalog';
 import { compareStoneProfiles } from '../simulation/stone-profile';
 import type { Launch } from '../simulation/physics';
 import type { Pose } from '../camera/rig';

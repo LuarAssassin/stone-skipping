@@ -1,0 +1,286 @@
+/* 3D Twilight Riverbank Foraging HUD (replaces modal shop) */
+body.forage-open .cinema-header,
+body.forage-open .hud-score,
+body.forage-open .hud-top-right,
+body.forage-open #hand-panel,
+body.forage-open #first-pull-hint,
+body.forage-open #gesture-hud,
+body.forage-open #result-toast,
+body.forage-open #replay-return,
+body.forage-open #bounce-markers {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.forage-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+  z-index: 25;
+}
+
+body:not(.forage-open) .forage-hud,
+body:not(.forage-open) .forage-hud * {
+  pointer-events: none !important;
+}
+
+body.forage-open .forage-hud {
+  opacity: 1;
+  visibility: visible;
+}
+
+.forage-top-bar {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  transition: opacity 0.22s ease;
+}
+
+.forage-hud.is-inspecting .forage-banner,
+.forage-hud.is-inspecting .career-pill,
+.forage-hud.is-inspecting #forage-walk-more {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.forage-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  color: var(--text-main);
+  box-shadow: var(--shadow-soft);
+  transition: opacity 0.2s ease;
+}
+
+.forage-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.career-pill,
+.forage-pocket,
+.tune-mode-seg,
+.tune-grid,
+#forage-compare,
+#forage-collect,
+#forage-traits,
+#forage-stone-dims,
+#forage-stone-style,
+#forage-stone-guide {
+  display: none !important;
+}
+
+.forage-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 10px);
+  width: min(380px, calc(100vw - 32px));
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 16px 40px rgba(4, 6, 14, 0.52);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.22s ease;
+}
+
+.forage-caption.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.forage-caption.inspecting {
+  bottom: 24px;
+  border-color: var(--glass-border-strong);
+}
+
+.forage-cap-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.forage-cap-head strong {
+  font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.forage-style-tag {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.forage-dims {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forage-traits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.trait-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 206, 158, 0.12);
+}
+
+.trait-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trait-head b {
+  color: var(--text-main);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.trait-delta {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.trait-delta.up {
+  color: #8ce4be;
+}
+
+.trait-delta.down {
+  color: #f3a18d;
+}
+
+.trait-bar {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 232, 208, 0.13);
+  overflow: hidden;
+}
+
+.trait-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--power-grad);
+}
+
+.forage-guide {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--accent-bright);
+}
+
+.forage-feel {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.forage-caption.inspecting .forage-feel {
+  display: none;
+}
+
+.forage-inspect-actions {
+  display: none;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--glass-border);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  pointer-events: auto;
+}
+
+.forage-caption.inspecting .forage-inspect-actions {
+  display: flex;
+}
+
+.tune-mode-seg {
+  display: none;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+.forage-caption.inspecting .tune-mode-seg {
+  display: inline-flex;
+}
+
+.tune-mode-seg .seg {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 3px 9px;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tune-mode-seg .seg:hover {
+  color: var(--text-main);
+}
+
+.tune-mode-seg .seg.active {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-weight: 500;
+}

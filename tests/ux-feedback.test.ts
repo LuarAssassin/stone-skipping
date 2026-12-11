@@ -4,7 +4,7 @@ import { DEFAULT, Simulation } from '../src/simulation/physics';
 import { PullThrowGesture, SWEET_SPOT_MIN, SWEET_SPOT_MAX } from '../src/input/pull-gesture';
 import { compareWithBest } from '../src/ui/telemetry';
 import { sampleThrow } from '../src/simulation/launch-randomness';
-import { diagnoseThrow } from '../src/simulation/throw-feedback';
+import { diagnoseThrow } from '../src/ui/throw-feedback';
 import { compareStoneProfiles, computeStoneProfile } from '../src/simulation/stone-profile';
 import { instantiateStone, STANDARD_STONE, STONE_ARCHETYPES } from '../src/simulation/stones';
 import { MOBILE_COURSE_GRID } from '../src/simulation/water-grid';

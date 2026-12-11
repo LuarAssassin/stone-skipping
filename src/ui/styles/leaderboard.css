@@ -1,0 +1,235 @@
+/* Xiaohongshu Leaderboard & Social Triggers + Modal (Chrome 61 baseline + modern blur enhancement) */
+body.xhs-mode .stone-pill-actions > button + button {
+  margin-left: 6px;
+}
+
+body.xhs-mode .best-badge.lb-clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+body.xhs-mode .best-badge.lb-clickable::after {
+  content: " ›";
+  margin-left: 3px;
+  opacity: 0.72;
+}
+
+.lb-modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 62;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: rgba(5, 9, 18, 0.86);
+  pointer-events: auto;
+}
+
+@supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+  .lb-modal {
+    background: rgba(5, 9, 18, 0.76);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+.lb-modal[hidden] {
+  display: none;
+}
+
+.lb-sheet {
+  width: 100%;
+  max-width: 368px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  border-radius: 20px;
+  background: rgba(11, 18, 34, 0.94);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: 0 22px 54px rgba(2, 5, 14, 0.76);
+  color: var(--text-main);
+}
+
+.lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.lb-head h2 {
+  margin: 0;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+.lb-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.lb-board-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: 6px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  margin-bottom: 10px;
+}
+
+.lb-board-tab {
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lb-board-tab.active {
+  background: var(--primary-grad);
+  color: #fffaf4;
+  font-weight: 500;
+}
+
+.lb-period-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-gap: 6px;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lb-period-tab {
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lb-period-tab.active {
+  border-color: var(--glass-border-strong);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-weight: 500;
+}
+
+.lb-list {
+  flex: 1;
+  min-height: 180px;
+  max-height: 44vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.lb-state {
+  padding: 44px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.lb-retry {
+  margin-top: 10px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border-strong);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  padding: 9px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.lb-row + .lb-row {
+  margin-top: 4px;
+}
+
+.lb-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lb-rank {
+  width: 28px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.lb-row.lb-rank-1 .lb-rank { color: #ffd97d; }
+.lb-row.lb-rank-2 .lb-rank { color: #dce7f7; }
+.lb-row.lb-rank-3 .lb-rank { color: #e8b082; }
+
+.lb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 10px;
+  color: var(--text-main);
+}
+
+.lb-score {
+  font-weight: 600;
+  color: var(--accent-bright);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.lb-my-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.lb-my-bar:empty {
+  display: none;
+}
+
+.lb-my-label strong {
+  color: var(--accent-bright);
+  margin-left: 4px;
+}
+
+.lb-my-val {
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}

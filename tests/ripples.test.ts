@@ -4,6 +4,25 @@ import { Vector3 } from 'three';
 import { DEFAULT, Simulation, type Contact } from '../src/simulation/physics';
 import { instantiateStone, STANDARD_STONE, STONE_ARCHETYPES } from '../src/simulation/stones';
 import { evaluateRippleField, extractRipplePackets } from '../src/simulation/ripples';
+import { Session } from '../src/app/session';
+
+test('the first long-throw ripple survives the 49th contact and expires on replay time', () => {
+    const session = new Session(() => 271);
+    session.start({ speed: 24, elevation: 2, tilt: 10, roll: 0, spin: 36.7, direction: 0 }, 0);
+    session.advance(3);
+    const { contacts, stone } = session.sim;
+    assert.equal(contacts.length, 52);
+    const first = contacts[0];
+    const cutoff = contacts[48].time;
+    const field = (time: number) => extractRipplePackets(contacts, stone, time);
+    assert.equal(field(cutoff - .0001).length, 48);
+    assert.equal(field(cutoff).length, 49);
+    assert.equal(field(3).length, 52);
+    const slope = (t: number) => evaluateRippleField(field(t), first.point.x, first.point.z + .502, t).gz;
+    assert.ok(slope(cutoff) > .07 && Math.abs(slope(cutoff) - slope(cutoff - .0001)) < .001);
+    assert.ok(field(first.time + 8.99).some(p => p.birth === first.time));
+    assert.ok(field(first.time + 9.001).every(p => p.birth !== first.time));
+});
 
 test('dispersive ripple wave speed is physically slow (~0.46–0.74 m/s), far slower than the skipping stone', () => {
     const sim = new Simulation({ ...DEFAULT, speed: 15, tilt: 8, spin: 24 }, undefined, true, true, 4, STANDARD_STONE).run();

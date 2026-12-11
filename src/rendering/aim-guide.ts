@@ -1,8 +1,17 @@
 import * as THREE from 'three';
+import { usesSingleBarAim } from '../adapters/runtime-profile';
+import type { AimEntryGuide, AimEntryZone } from '../input/pull-gesture';
+import { solveElevationForDistance, XHS_AIM_DEFAULT_DIST } from '../input/xhs-power-gesture';
 import type { Launch } from '../simulation/physics';
 import type { StoneSpec } from '../simulation/stones';
 
 const ARC_SEGMENTS = 28;
+const STEADY_PREVIEW_SPEED = 18;
+const ZONE_COLORS: Record<AimEntryZone, number> = {
+    close: 0xff6b6b,
+    optimal: 0x5ce0a8,
+    far: 0xf7c95c,
+};
 
 /** Subtle golden sunset ballistic arc + first water-touch ring shown ONLY while pulling back to aim.
  *  Never spoils subsequent bounces — only communicates throw direction, speed & first water entry point. */
@@ -35,9 +44,16 @@ export function createAimGuide(scene: THREE.Scene) {
     ring.rotation.x = -Math.PI / 2;
     group.add(ring);
 
+    const innerDotMat = new THREE.MeshBasicMaterial({
+        color: 0xffe6ba,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+    });
     const innerDot = new THREE.Mesh(
         new THREE.CircleGeometry(0.028, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffe6ba, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+        innerDotMat
     );
     innerDot.rotation.x = -Math.PI / 2;
     group.add(innerDot);
@@ -80,7 +96,14 @@ export function createAimGuide(scene: THREE.Scene) {
         },
         /** Gentle ready-state framing cue at shore: highlights the held stone and approximate first entry point. */
         showReadyHint(target: Launch, stone: StoneSpec, time = 0) {
-            const previewTarget: Launch = { ...target, speed: Math.max(10.5, Math.min(16, target.speed || 12)) };
+            const singleBar = usesSingleBarAim();
+            const previewTarget: Launch = singleBar
+                ? {
+                    ...target,
+                    speed: STEADY_PREVIEW_SPEED,
+                    elevation: solveElevationForDistance(XHS_AIM_DEFAULT_DIST, STEADY_PREVIEW_SPEED),
+                }
+                : { ...target, speed: Math.max(10.5, Math.min(16, target.speed || 12)) };
             const hit = computeFirstHit(previewTarget);
             if (!hit) {
                 group.visible = false;
@@ -104,14 +127,25 @@ export function createAimGuide(scene: THREE.Scene) {
             ring.scale.setScalar(scale * (0.95 + pulse * 0.10));
             innerDot.position.set(hit.vx * hit.tHit, 0.016, hit.vz * hit.tHit);
 
-            arcMaterial.color.setHex(0xffd79a);
-            ringMaterial.color.setHex(0xffd79a);
+            const readyHex = singleBar ? ZONE_COLORS.optimal : 0xffd79a;
+            arcMaterial.color.setHex(readyHex);
+            ringMaterial.color.setHex(readyHex);
+            innerDotMat.color.setHex(readyHex);
             arcMaterial.opacity = 0.22 + pulse * 0.10;
             ringMaterial.opacity = 0.28 + pulse * 0.14;
             group.visible = true;
         },
-        update(target: Launch, stone: StoneSpec, sweetQuality: number) {
-            const hit = computeFirstHit(target);
+        update(target: Launch, stone: StoneSpec, sweetQuality: number, aimGuide?: AimEntryGuide) {
+            // In decoupled aim mode (XHS), keep the trajectory steadily locked to the aimed water point
+            // and color strictly by entry-angle zone (red = too close, green = optimal, yellow = too far).
+            const displayTarget: Launch = aimGuide
+                ? {
+                    ...target,
+                    speed: STEADY_PREVIEW_SPEED,
+                    elevation: solveElevationForDistance(aimGuide.distance, STEADY_PREVIEW_SPEED),
+                }
+                : target;
+            const hit = computeFirstHit(displayTarget);
             if (!hit) {
                 group.visible = false;
                 return;
@@ -131,15 +165,27 @@ export function createAimGuide(scene: THREE.Scene) {
             const hitZ = hit.vz * hit.tHit;
             const scale = Math.max(0.85, Math.max(stone.a, stone.b) / 0.04);
             ring.position.set(hitX, 0.015, hitZ);
-            ring.scale.set(scale * (1 + sweetQuality * 0.25), scale * (1 + sweetQuality * 0.25), 1);
             innerDot.position.set(hitX, 0.016, hitZ);
 
-            // Warm golden bloom tint when cursor enters wrist sweet-spot
-            const col = sweetQuality > 0.35 ? 0xffe2a4 : 0xf2b372;
-            arcMaterial.color.setHex(col);
-            ringMaterial.color.setHex(col);
-            arcMaterial.opacity = 0.45 + 0.35 * sweetQuality;
-            ringMaterial.opacity = 0.48 + 0.36 * sweetQuality;
+            if (aimGuide) {
+                const col = ZONE_COLORS[aimGuide.zone];
+                ring.scale.set(scale * 1.15, scale * 1.15, 1);
+                arcMaterial.color.setHex(col);
+                ringMaterial.color.setHex(col);
+                innerDotMat.color.setHex(col);
+                arcMaterial.opacity = 0.66;
+                ringMaterial.opacity = 0.74;
+                innerDotMat.opacity = 0.85;
+            } else {
+                ring.scale.set(scale * (1 + sweetQuality * 0.25), scale * (1 + sweetQuality * 0.25), 1);
+                const col = sweetQuality > 0.35 ? 0xffe2a4 : 0xf2b372;
+                arcMaterial.color.setHex(col);
+                ringMaterial.color.setHex(col);
+                innerDotMat.color.setHex(0xffe6ba);
+                arcMaterial.opacity = 0.45 + 0.35 * sweetQuality;
+                ringMaterial.opacity = 0.48 + 0.36 * sweetQuality;
+                innerDotMat.opacity = 0.72;
+            }
             group.visible = true;
         },
     };

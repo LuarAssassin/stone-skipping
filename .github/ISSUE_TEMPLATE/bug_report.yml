@@ -1,0 +1,38 @@
+name: Bug Report / 问题反馈
+description: 反馈物理模拟、画面渲染、交互操控、音频或兼容性问题
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述 / What happened?
+      description: 简述你遇到的现象以及预期表现。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 尽量给出具体操作步骤；若涉及物理轨迹，可附上实验室导出的 v1 快照 JSON 或参数。
+      placeholder: |
+        1. 打开页面并选择 ...
+        2. 下拉蓄力并松手 ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境 / Environment
+      description: 浏览器与版本、操作系统、设备型号、GPU（如桌面显卡或手机型号）、分辨率/画质档位。
+      placeholder: |
+        - OS: macOS / iOS / Android / Windows
+        - Browser: Chrome / Safari / Firefox ...
+        - Device / GPU:
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图、录屏或控制台报错 / Screenshots or console logs
+      description: 如有视觉或性能问题，欢迎直接拖拽截图/录屏，或粘贴浏览器 Console 报错。

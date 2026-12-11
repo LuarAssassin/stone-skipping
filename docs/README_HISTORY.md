@@ -1,5 +1,7 @@
 # 打水漂 · Stone Skipping
 
+> 历史快照。当前入口见[项目文档](README.md)。
+
 > 当前本地为连续水面候选版，源码已保存到[草稿 PR #5](https://github.com/LuarAssassin/stone-skipping/pull/5)，提交8ecd327b5e3ea03c2834c2d196ab6d632c5b7570；未合入main。鼠标整片波面与移除蘑菇已获独立实图确认，真实小石头冲击/沉水可读性仍未达标。上版PR #4只保留为历史实验。
 
 ## 本地表面可读性定点修正（未发布）
@@ -10,7 +12,7 @@
 
 ## 定点修正：真实接触反冲 → 水面速度
 
-`WaterTick` 现同时接收旧/新排水与可选真实竖直反冲量：固定物理步对 `netImpulse.y` 取增量，反号后在120Hz累积一次注入。离散归一核、N·s→m/s→每步米制增量、经验参与深度与边界见 [WATER_MOMENTUM](docs/WATER_MOMENTUM.md)。石子物理尺寸/采样/事件未改；鼠标只是零测量冲量的运动学代理。没有加水片、圈贴图或蘑菇物件。
+`WaterTick` 现同时接收旧/新排水与可选真实竖直反冲量：固定物理步对 `netImpulse.y` 取增量，反号后在120Hz累积一次注入。离散归一核、N·s→m/s→每步米制增量、经验参与深度与边界见 [WATER_MOMENTUM](WATER_MOMENTUM.md)。石子物理尺寸/采样/事件未改；鼠标只是零测量冲量的运动学代理。没有加水片、圈贴图或蘑菇物件。
 
 本轮 **68 pass / 0 fail / 10 显式 retired skip**，typecheck/build通过；真实GPU反冲积分误差<2e-9 N·s，正常/慢速/子弹不规则分组全通道完全一致。实际石子局部响应数值增强，但读图后末触仍淡、沉水仍偏床条纹，**视觉目标未过，不以鼠标大刷或测试冒充验收**。同快照新图/JSON及 `.previous` 保留在原交付目录。旧段落数字为历史记录。
 
@@ -18,9 +20,9 @@
 
 默认游戏和操作区 **鼠标拨水验证** 拖动模式共用 Evan 风格 RGBA32F 高度/速度求解器、512×256 / 16×8 m、120 Hz。鼠标模式显式隔离投掷手势；投掷/重放退出鼠标模式。石子真实姿态、椭圆水平范围和垂直浸深进入同一旧排水返回/新排水移除命令；物理与有种子出手采样算法未改。计分结束后水波继续运行，暂停、正常/慢速/子弹回放和镜头保留。
 
-旧水片、厚缘、液丝、球状蘑菇及其模拟默认关闭；历史 visual seed / surface / sheet / breakup 快照字段保留但不生效，三项视觉滑块禁用。高度场不能表现翻卷、腾空流体或破碎喷溅。当前校准床和天空为自绘程序纹理；Evan MIT 全文、改编范围和 Three 通告见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)。
+旧水片、厚缘、液丝、球状蘑菇及其模拟默认关闭；历史 visual seed / surface / sheet / breakup 快照字段保留但不生效，三项视觉滑块禁用。高度场不能表现翻卷、腾空流体或破碎喷溅。当前校准床和天空为自绘程序纹理；Evan MIT 全文、改编范围和 Three 通告见 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。
 
-实际方程、时步/稳定性与限制见 [COHERENT_WATER_BASELINE](docs/COHERENT_WATER_BASELINE.md)；实测 GPU/输入/沉水证据见 `deliverables/coherent-water-baseline/README.md`。画面仍需独立视觉验收，不能用测试通过宣称真实水花。**下文为旧默认的历史 WIP 记录，不描述当前运行路径；源码已保存草稿PR #5，未merge到main。**
+实际方程、时步/稳定性与限制见 [COHERENT_WATER_BASELINE](COHERENT_WATER_BASELINE.md)；实测 GPU/输入/沉水证据见 `deliverables/coherent-water-baseline/README.md`。画面仍需独立视觉验收，不能用测试通过宣称真实水花。**下文为旧默认的历史 WIP 记录，不描述当前运行路径；源码已保存草稿PR #5，未merge到main。**
 
 > 当前本地为未通过视觉验收的结构实验版，已保存到GitHub草稿PR #4（real-skip-structure-wip-20261115，33333cb581b2becc950df694b3654d9676c53a6e）；没有覆盖main。正确脱滴时标的新实图见交付页08–10，可辨局部端滴脱离，但根部连接、完整收颈与整体水感仍未通过。67项测试只证明代码合同，不证明真实感。
 
@@ -28,19 +30,19 @@
 
 已实际替换首节点整次预算：每个新节点用当前湿面积×入流法向速度×dt及增量冲量/能量包络增加有限水量，移除出生速度对后续节点限速；离水停止追加。液丝按8节点窗口出生，冻结其体积、时刻和几何前缀，不随未来append改形或重定pinch。根部增加有限宽度曲率过渡及随预算衰减的局部隆起，厚缘改为非均匀截面积。仍是局部经验模型，不是全域守恒求解。
 
-同机位02/03/04/05实图及完整节点/cohort JSON已更新，原版保留为`.previous.*`；其余阶段和CPU/RAF数据为前轮历史，未重测。全套测试、typecheck/build及实际GL链接用于代码验证，**不是视觉验收**。本会话Read四张后确认：石头前进、水体滞后成立，但根部→水缘→薄片仍读不清，液丝偏粗短块/杆，指定阶段没有可读缩颈脱滴，**视觉目标仍失败**，按限定停止调参。方法和诚实边界见[REAL_SKIP_TARGET](docs/REAL_SKIP_TARGET.md)；本地交付页在`deliverables/real-skip-target/index.html`。以下为历史记录。
+同机位02/03/04/05实图及完整节点/cohort JSON已更新，原版保留为`.previous.*`；其余阶段和CPU/RAF数据为前轮历史，未重测。全套测试、typecheck/build及实际GL链接用于代码验证，**不是视觉验收**。本会话Read四张后确认：石头前进、水体滞后成立，但根部→水缘→薄片仍读不清，液丝偏粗短块/杆，指定阶段没有可读缩颈脱滴，**视觉目标仍失败**，按限定停止调参。方法和诚实边界见[REAL_SKIP_TARGET](REAL_SKIP_TARGET.md)；本地交付页在`deliverables/real-skip-target/index.html`。以下为历史记录。
 
 > 把一颗石子掠过水面的那几秒，做到值得反复体验。
 
 ## 当前状态 · 2026-11-15
 
-最新完成**早触相位校正与分层视觉扰动**：保留120Hz水场，用源出生时刻一阶矩重建步内高度，几何/法线同源；独立visual seed与0..2三层温度（默认.35/.8/1.1）写入兼容v1快照。新控件仅下一投生效，同物理JSON可替换visual字段做A/B；出手温度和sampleThrow数值算法未改。16连续视觉seed实测轮廓/破洞/滴群分别16种、0重复，全视觉T0完全重合；最终58/58测试、typecheck、build通过；节点按当前湿区/压力出生，破洞改为非周期相关场，不再沿用固定阈值喷速或正弦网孔。移除光学坡度×2.6，反射/透射1024²；仍无焦散，默认远些机位细波仍淡，不能把数值独特性说成视觉达标。方法/边界见[WATER_VARIATION](docs/WATER_VARIATION.md)，真实六张同机位图片和JSON见deliverables/water-variation/index.html。以下52测试与water-rework段落是前轮记录，原对照保留。
+最新完成**早触相位校正与分层视觉扰动**：保留120Hz水场，用源出生时刻一阶矩重建步内高度，几何/法线同源；独立visual seed与0..2三层温度（默认.35/.8/1.1）写入兼容v1快照。新控件仅下一投生效，同物理JSON可替换visual字段做A/B；出手温度和sampleThrow数值算法未改。16连续视觉seed实测轮廓/破洞/滴群分别16种、0重复，全视觉T0完全重合；最终58/58测试、typecheck、build通过；节点按当前湿区/压力出生，破洞改为非周期相关场，不再沿用固定阈值喷速或正弦网孔。移除光学坡度×2.6，反射/透射1024²；仍无焦散，默认远些机位细波仍淡，不能把数值独特性说成视觉达标。方法/边界见[WATER_VARIATION](WATER_VARIATION.md)，真实六张同机位图片和JSON见deliverables/water-variation/index.html。以下52测试与water-rework段落是前轮记录，原对照保留。
 
 本轮完成**局部有状态水响应重做**：16×8 m、512×256 CPU高度/速度场真实位移水面，接触轨迹/离水/落滴一次事件驱动；真实场景反射、颜色/深度透射与吸收；一次接触一条带冻结出生速度节点的连续水舌，移除重复扇片。默认岸后构图收近，石头保持真实尺寸。
 
 最后一轮小修已完成：水滴去金属并分散可见粒径/透明度，薄片改用毫米级自身厚度吸收及破碎边缘，高度场法线可读性增强、底床减黄降对比。52/52测试及typecheck/build通过，实际shader全部链接成功；截图同步更新，before保留。同次投掷的实际对照可从deliverables/water-rework/index.html打开；基线源可追溯公开提交1dd7efc1b041d13f8d1cb463a1fcd695e241fe80。临时取图脚本和旧源副本已清理。
 
-这不是体积流体或参考案例画质达标宣告。近景残余拱形薄膜/暗珠轮廓、初触波纹偏弱、后段波纹偏软及正常桌面尾延迟仍是局限。方法、实际帧耗时和before/after见[WATER_REWORK](docs/WATER_REWORK.md)，上游许可见[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)。可审阅实图和数据保留于deliverables/water-rework，未上传远端。
+这不是体积流体或参考案例画质达标宣告。近景残余拱形薄膜/暗珠轮廓、初触波纹偏弱、后段波纹偏软及正常桌面尾延迟仍是局限。方法、实际帧耗时和before/after见[WATER_REWORK](WATER_REWORK.md)，上游许可见[THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。可审阅实图和数据保留于deliverables/water-rework，未上传远端。
 
 此前已完成**职责分层重构与多镜头回放**，保留随机出手校准、接触水花与鼠标/触屏手势。
 
@@ -49,7 +51,7 @@
 - 独立presentation clock不参与物理；新投恢复1x，初始T1；重放同快照，不抽seed。
 - src/main.ts只保留4行启动；simulation/rendering/camera/input/ui/app分工，tests与tools独立。
 
-镜头行为与实际验证见[CAMERA_REPLAY](docs/CAMERA_REPLAY.md)，结构、路径映射和公开仓库旧文件删除清单见[ARCHITECTURE](docs/ARCHITECTURE.md)。
+镜头行为与实际验证见[CAMERA_REPLAY](CAMERA_REPLAY.md)，结构、路径映射和公开仓库旧文件删除清单见[ARCHITECTURE](ARCHITECTURE.md)。
 
 此前已实现：
 
@@ -60,7 +62,7 @@
 - 湖面按住蓄力、拖动瞄准、释放出手；鼠标与触屏共用状态机，操作与飞行模拟隔离。
 - Blender原创GLB保持真实米制尺寸；暂停、慢放、单步、种子快照与完整重放继续保留。
 
-最新总览见 [三步执行记录](docs/THREE_STEP_OPTIMIZATION.md) 与 [PROGRESS](docs/PROGRESS.md)。
+最新总览见 [三步执行记录](THREE_STEP_OPTIMIZATION.md) 与 [PROGRESS](PROGRESS.md)。
 
 ## 直接试玩
 
@@ -114,17 +116,17 @@ npm run sweep
 
 ## 文档入口
 
-- [镜头与回放](docs/CAMERA_REPLAY.md)
-- [目录结构及迁移删除清单](docs/ARCHITECTURE.md)
+- [镜头与回放](CAMERA_REPLAY.md)
+- [目录结构及迁移删除清单](ARCHITECTURE.md)
 
-- [三步优化执行记录](docs/THREE_STEP_OPTIMIZATION.md)
-- [接触校准与逐例数据索引](docs/CONTACT_CALIBRATION.md)
-- [已实现的物理模型](docs/PHYSICS_MODEL.md)
-- [水舌、液片与波纹](docs/WATER_EFFECTS.md)
-- [手势操作与验证](docs/GESTURE_CONTROLS.md)
-- [温度扰动与快照](docs/THROW_VARIATION.md)
-- [游戏目标](docs/GOALS.md)、[调研资料](docs/RESEARCH.md)、[物理原始依据](docs/PHYSICS_REFERENCE.md)
-- [初始实施规划](docs/IMPLEMENTATION_PLAN.md)：保留历史，实际状态以PROGRESS为准。
+- [三步优化执行记录](THREE_STEP_OPTIMIZATION.md)
+- [接触校准与逐例数据索引](CONTACT_CALIBRATION.md)
+- [已实现的物理模型](PHYSICS_MODEL.md)
+- [水舌、液片与波纹](WATER_EFFECTS.md)
+- [手势操作与验证](GESTURE_CONTROLS.md)
+- [温度扰动与快照](THROW_VARIATION.md)
+- [游戏目标](GOALS.md)、[调研资料](RESEARCH.md)、[物理原始依据](PHYSICS_REFERENCE.md)
+- [初始实施规划](IMPLEMENTATION_PLAN.md)：保留历史，实际状态以PROGRESS为准。
 
 ## 开发原则
 

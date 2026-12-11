@@ -1,5 +1,5 @@
-import type { Simulation } from './physics';
-import type { ThrowSnapshot } from './launch-randomness';
+import type { Simulation } from '../simulation/physics';
+import type { ThrowSnapshot } from '../simulation/launch-randomness';
 import type { ReleaseTiming, WristRelease } from '../input/pull-gesture';
 
 export interface PreviousThrowBaseline {

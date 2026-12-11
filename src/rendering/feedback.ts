@@ -2,24 +2,47 @@ import * as THREE from 'three';
 import type { Session } from '../app/session';
 import type { createWorld } from './world';
 import { extractRipplePackets } from '../simulation/ripples';
+import { buildSplashPlume } from '../simulation/splash-plume';
+import type { Contact } from '../simulation/physics';
 
 export function createFeedback(world: ReturnType<typeof createWorld>) {
     const { waterField, stone, halo, trail, trailGeometry } = world;
     let trailCount=0;
     let lastTrail = 0;
+    let lastRippleTime = -1;
+    let lastContacts: readonly Contact[] | undefined;
     return {
         reset() {
             lastTrail = 0;
             trailCount=0;
             trailGeometry.setDrawRange(0,0);
             waterField.updateRipples([], 0);
+            world.splashPlume.update({ beads: [], columns: [], secondaryRipples: [] }, 0);
+            lastRippleTime = -1;
+            lastContacts = undefined;
         },
         update(session: Session, helpers: boolean) {
             const { sim } = session;
             world.churn.update(world.renderer,session.waterTicks,session.waterGeneration,session.visualTime);
             waterField.update(world.renderer, session.waterTicks, session.waterGeneration, session.waterStrength);
-            const ripples = session.mouseMode ? [] : extractRipplePackets(sim.contacts, sim.stone, session.visualTime);
-            waterField.updateRipples(ripples, session.visualTime);
+            const contacts = session.mouseMode ? undefined : sim.contacts;
+            let plumeBeads = 0;
+            if (lastRippleTime !== session.visualTime || lastContacts !== contacts) {
+                if (contacts && contacts.length > 0) {
+                    const primary = extractRipplePackets(contacts, sim.stone, session.visualTime);
+                    const plume = buildSplashPlume(contacts, sim.stone, session.snapshot?.seed ?? 0, session.visualTime);
+                    plumeBeads = world.splashPlume.update(plume, session.visualTime);
+                    const merged = plume.secondaryRipples.length > 0
+                        ? [...primary, ...plume.secondaryRipples]
+                        : primary;
+                    waterField.updateRipples(merged, session.visualTime);
+                } else {
+                    world.splashPlume.update({ beads: [], columns: [], secondaryRipples: [] }, session.visualTime);
+                    waterField.updateRipples([], session.visualTime);
+                }
+                lastRippleTime = session.visualTime;
+                lastContacts = contacts;
+            }
 
             stone.position.copy(sim.p);
             stone.quaternion.copy(sim.q);
@@ -32,7 +55,7 @@ export function createFeedback(world: ReturnType<typeof createWorld>) {
                 lastTrail = sim.time;
                 trailGeometry.setDrawRange(0,trailCount);
             }
-            return world.spray.update(session.spray,session.visualTime);
+            return world.spray.update(session.spray,session.visualTime) + plumeBeads;
         }
     };
 }

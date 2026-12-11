@@ -2,9 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Session,PLAYBACK_RATE,type ReplayMode} from '../src/app/session';
 import {DEFAULT} from '../src/simulation/physics';
-import {displaced,dryFootprint,CoherentWater,BASE_GRID} from '../src/rendering/coherent';
+import {displaced,dryFootprint,CoherentWater,BASE_GRID,type WaterRenderer} from '../src/rendering/coherent';
 import * as THREE from 'three';
 import {createWater} from '../src/rendering/water';
+const noOpRenderer: WaterRenderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
+    getClearColor: color => color,
+    getClearAlpha: () => 0,
+    setClearColor: () => {},
+    clear: () => {},
+    render: () => {},
+};
 test('full sink and after-sink command replay survives normal slow bullet and irregular RAF',()=>{
  const reference=run([1/60],4);
  for(const mode of ['normal','slow','bullet'] as ReplayMode[]){
@@ -20,7 +29,7 @@ test('real projected stone footprint has finite physical horizontal and vertical
 });
 test('GPU source uniforms receive orientation and reject zero NaN shape commands',()=>{
  const solver=new CoherentWater(BASE_GRID),captured:THREE.Vector4[]=[];
- const renderer={getRenderTarget:()=>null,setRenderTarget:()=>{},render:(scene:THREE.Scene)=>{const material=(scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;captured.push(material.uniforms.shapes.value.clone());}} as unknown as THREE.WebGLRenderer;
+ const renderer={...noOpRenderer,render:(scene:THREE.Scene)=>{const material=(scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;captured.push(material.uniforms.shapes.value.clone());}};
  solver.step(renderer,{old:dryFootprint(),next:{x:2,z:0,y:0,radius:.04,depth:.01,aspect:.5,angle:1.2}});
  assert.deepEqual(captured[0].toArray().slice(0,2),[1,0]);
  assert.deepEqual(captured[BASE_GRID.substeps].toArray().slice(2),[.5,1.2]);
@@ -31,9 +40,9 @@ test('generation clears both targets once, drains queue once and keeps target re
  const water=createWater(),targets=[...water.solver.targets];let clears=0,steps=0;
  water.solver.clear=()=>{clears++;};water.solver.step=()=>{steps++;};let normals=0,caustics=0;water.solver.updateNormals=()=>{normals++;};water.solver.updateCaustics=()=>{caustics++;};
  const queue=[{old:dryFootprint(),next:dryFootprint()}];
- water.update(null as unknown as THREE.WebGLRenderer,queue,1);water.update(null as unknown as THREE.WebGLRenderer,queue,1);
+ water.update(noOpRenderer,queue,1);water.update(noOpRenderer,queue,1);
  assert.equal(queue.length,0);assert.equal(steps,1);assert.equal(clears,1);assert.equal(normals,1);assert.equal(caustics,1);
- water.update(null as unknown as THREE.WebGLRenderer,queue,2);assert.equal(clears,2);assert.deepEqual(water.solver.targets,targets);water.solver.dispose();
+ water.update(noOpRenderer,queue,2);assert.equal(clears,2);assert.deepEqual(water.solver.targets,targets);water.solver.dispose();
 });
 function run(groups:number[],time=2){const session=new Session(()=>271);session.start(DEFAULT,0);let index=0;while(session.visualTime<time-1e-8)session.advance(Math.min(groups[index++%groups.length],time-session.visualTime));return session;}
 test('shared source footprint returns old displaced volume and vanishes when sunk',()=>{

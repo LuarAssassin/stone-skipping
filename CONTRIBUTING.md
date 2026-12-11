@@ -5,7 +5,7 @@
 ## 流程
 
 1. 从 `main` 开分支，名字用 `feat/…`、`fix/…`、`docs/…`、`perf/…` 等前缀。
-2. 本地跑通与改动相关的最小验证（见下），提交信息沿用现有风格，例如 `fix(water): …`。
+2. 非平凡改动先更新[当前规格](docs/README.md)，再跑本地总检。提交信息沿用现有风格，例如 `fix(water): …`。
 3. 推送分支并开 PR。PR 描述写清：改了什么、为什么、如何验证、已知限制。
 4. CI 的 `verify` 检查必须通过；至少 1 位维护者审核通过后才能合并。作者不能自己批准自己，审核后再推新提交需要重新审核。
 5. 合并用 squash，合并后自动删除源分支。
@@ -14,12 +14,11 @@
 
 ```sh
 npm ci
-npm run typecheck
-npm test
-npm run build
+npm run check
 ```
 
-- 需要 Node.js 22（或 20.19+）。`public/assets/stone.glb` 由 `tools/prepare-assets.mjs` 从 `stone.glb.base64` 还原，不要提交它。
+- 使用 Node.js 22.12 或更新的 Node 22 版本。`public/assets/stone.glb` 由 `tools/prepare-assets.mjs` 从 `stone.glb.base64` 还原，不要提交它。
+- 投掷、加载、切景、回放和布局变更使用[浏览器回归](docs/verification/README.md)复核。
 - 物理/水体改动请在 PR 里附上可复现的命令、参数和截图或读数；数值扫描结果放 `deliverables/`，并在 `docs/` 里记录结论与限制。
 - 不要提交 `node_modules/`、`dist/`、日志或临时截图。
 

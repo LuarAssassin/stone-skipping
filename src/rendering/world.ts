@@ -3,12 +3,14 @@ import { createWater } from './water';
 import { BALANCED_COURSE_GRID, COURSE_GRID, MOBILE_COURSE_GRID } from '../simulation/water-grid';
 import type { GraphicsQuality, GraphicsTier } from './graphics-quality';
 import { createSpray } from './spray';
+import { createSplashPlume } from './splash-plume';
 import { SurfaceChurn } from './surface-churn';
 import { createSunsetEnvironment, FOG_COLOR, SUN_COLOR, SUN_DIRECTION } from './sunset-env';
 import { getSceneTheme, themeSunDirection, type SceneTheme } from './themes';
 import { createWeatherSystem, getWeatherPreset, type WeatherPreset } from './weather';
 import { createScenePackManager } from './scene-packs';
 import { createPostPipeline } from './post';
+import { detectGpuCapabilities } from './gpu-caps';
 import { STANDARD_STONE, type StoneSpec } from '../simulation/stones';
 import { populateStoneGroup, setStoneWetness } from './stone-mesh';
 import { createAimGuide } from './aim-guide';
@@ -107,22 +109,21 @@ export function createWorld(initialQuality: GraphicsQuality, isMobileGpu: boolea
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.prepend(renderer.domElement);
 
-    const supportsFloatWater =
-        renderer.extensions.has('EXT_color_buffer_float') &&
-        renderer.extensions.has('OES_texture_float_linear');
+    const gpuCaps = detectGpuCapabilities(renderer);
     const waterOptions = (tier: GraphicsTier) => ({
         ...GRAPHICS_TIERS[tier].water,
-        targetType: tier === 'high' && supportsFloatWater ? THREE.FloatType : THREE.HalfFloatType,
+        enabled: gpuCaps.canRenderHalfFloat,
+        targetType: tier === 'high' && gpuCaps.canRenderFloat ? THREE.FloatType : THREE.HalfFloatType,
     });
     const activeGrid = GRAPHICS_TIERS[graphicsQuality.tier].grid;
-    const churn = new SurfaceChurn(activeGrid);
+    const churn = new SurfaceChurn(activeGrid, graphicsQuality.tier !== 'low', gpuCaps.churnFormat, gpuCaps.churnType);
     const waterField = createWater(activeGrid, churn.texture, waterOptions(graphicsQuality.tier));
 
     const sunset = createSunsetEnvironment(renderer, scene);
     const weather = createWeatherSystem(scene);
     const scenePacks = createScenePackManager(scene);
-    const post = createPostPipeline(renderer, scene, camera);
-    post.setBypass(graphicsQuality.tier === 'low');
+    const post = createPostPipeline(renderer, scene, camera, gpuCaps.postTargetType);
+    post.setBypass(graphicsQuality.tier === 'low' || !gpuCaps.canRenderHalfFloat);
 
     // Cinematic sunset lighting: cool twilight zenith sky + warm amber reflected bounce + low golden directional sun
     const hemi = new THREE.HemisphereLight(0x7084ae, 0x4b2f24, 1.35);
@@ -149,9 +150,11 @@ export function createWorld(initialQuality: GraphicsQuality, isMobileGpu: boolea
 
     scene.add(waterField.mesh);
     const spray = createSpray(waterField.mesh.material.uniforms.heightState, activeGrid);
+    const splashPlume = createSplashPlume();
     scene.add(spray.mesh);
+    scene.add(splashPlume.mesh);
     // Underwater refraction pass only needs submerged riverbed & stone; skip sky, mountains, horizon panorama, spray, weather & above-water scenery
-    const transmissionHidden: THREE.Object3D[] = [sunset.skyMesh, sunset.mountains, sunset.horizonPanorama, spray.mesh, weather.rootGroup, scenePacks.rootGroup];
+    const transmissionHidden: THREE.Object3D[] = [sunset.skyMesh, sunset.mountains, sunset.horizonPanorama, spray.mesh, splashPlume.mesh, weather.rootGroup, scenePacks.rootGroup];
     waterField.setTransmissionHidden(transmissionHidden);
 
     // Natural gently-sloping riverbed (shallow warm pebble bank near shore -> deeper twilight basin)
@@ -171,7 +174,7 @@ export function createWorld(initialQuality: GraphicsQuality, isMobileGpu: boolea
     const bedMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map: naturalBedTex, roughness: 0.96 });
     const bed = new THREE.Mesh(bedGeometry, bedMaterial);
     scene.add(bed);
-    const causticState = { value: waterField.solver.caustics.texture };
+    const causticState = { value: waterField.solver.causticTexture };
     bed.material.onBeforeCompile = shader => {
         shader.uniforms.causticState = causticState;
         shader.uniforms.causticStrength = waterField.mesh.material.uniforms.fieldStrength;
@@ -249,6 +252,8 @@ export function createWorld(initialQuality: GraphicsQuality, isMobileGpu: boolea
         sunset.applyWeather(activeWeather);
         waterField.applyTheme(theme);
         waterField.applyWeather(activeWeather);
+        spray.applyTheme(theme);
+        splashPlume.applyTheme(theme);
         weather.applyWeather(activeWeather, theme);
         const packReady = scenePacks.setPack(theme.scenePack);
         syncFogAndSun();
@@ -289,25 +294,31 @@ export function createWorld(initialQuality: GraphicsQuality, isMobileGpu: boolea
         if (tierChanged) {
             const { grid, shadowSize } = GRAPHICS_TIERS[next.tier];
             waterField.setQuality(grid, waterOptions(next.tier));
-            churn.setResolution(grid);
-            causticState.value = waterField.solver.caustics.texture;
+            churn.setResolution(grid, next.tier !== 'low');
+            causticState.value = waterField.solver.causticTexture;
             sun.shadow.mapSize.setScalar(shadowSize);
             sun.shadow.map?.dispose();
             sun.shadow.map = null;
-            post.setBypass(next.tier === 'low' || waterField.mesh.material.uniforms.surfaceInspection.value > 0);
+            post.setBypass(next.tier === 'low' || !gpuCaps.canRenderHalfFloat || waterField.mesh.material.uniforms.surfaceInspection.value > 0);
         }
         if (pixelRatioChanged) resizeGraphics(renderer.domElement.clientWidth, renderer.domElement.clientHeight);
         return tierChanged || pixelRatioChanged;
     }
 
     return {
-        scene, camera, renderer, post, sunset, weather, scenePacks, waterField, churn, spray, stone, halo, trail, trailGeometry, aimGuide,
+        scene, camera, renderer, post, sunset, weather, scenePacks, waterField, churn, spray, splashPlume, stone, halo, trail, trailGeometry, aimGuide,
         get graphicsQuality() { return graphicsQuality; },
+        get activeTheme() { return activeTheme; },
+        get activeWeather() { return activeWeather; },
         resizeGraphics,
         setGraphicsQuality,
         applyTheme,
         applyWeather,
         updateEnvironment,
+        captureFrameDataUrl(envTime = 0) {
+            post.render(envTime);
+            return renderer.domElement.toDataURL('image/png');
+        },
         hideFromTransmission(obj: THREE.Object3D) {
             transmissionHidden.push(obj);
         },
