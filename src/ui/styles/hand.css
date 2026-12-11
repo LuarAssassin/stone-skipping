@@ -1,0 +1,189 @@
+/* Minimal bottom-left equipped stone pill (replaces old mini 3D window; posture tuning lives center-stage) */
+.stone-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 236px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 7px 9px 7px 16px;
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+  pointer-events: auto;
+}
+
+.stone-pill-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stone-pill-posture,
+#hand-stone-rarity,
+#hand-same-throw,
+#open-tune {
+  display: none !important;
+}
+
+.stone-pill-posture b {
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+.spin-inline {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 206, 158, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent-bright);
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.spin-inline:hover {
+  background: rgba(243, 164, 93, 0.22);
+  border-color: var(--accent);
+}
+
+.stone-pill-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.forage-btn.subtle {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 206, 158, 0.18);
+  color: var(--text-main);
+}
+
+.forage-btn.subtle:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 206, 158, 0.36);
+}
+
+.forage-btn.compare,
+.forage-action.compare {
+  background: rgba(114, 214, 192, 0.14);
+  border-color: rgba(132, 224, 204, 0.36);
+  color: #c4f7ea;
+}
+
+.forage-btn.compare:hover,
+.forage-action.compare:hover:not(:disabled) {
+  background: rgba(114, 214, 192, 0.26);
+  border-color: rgba(154, 236, 218, 0.62);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.hand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hand-title-row strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff6ec;
+  white-space: nowrap;
+}
+
+.hand-dims {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hand-posture-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+}
+
+.posture-chip, .spin-chip {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 206, 158, 0.12);
+  border-radius: 7px;
+  padding: 3px 7px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.posture-chip b {
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+.spin-chip {
+  color: var(--accent-bright);
+  cursor: pointer;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.spin-chip:hover {
+  background: rgba(243, 164, 93, 0.22);
+  border-color: var(--accent);
+}
+
+.forage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 206, 158, 0.28);
+  background: rgba(243, 164, 93, 0.16);
+  color: var(--accent-bright);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.forage-btn:hover {
+  background: rgba(243, 164, 93, 0.28);
+  border-color: var(--accent);
+}
+
+.forage-btn kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+}
+
+/* Rarity badges */
+.rarity-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+.rarity-tag.rarity-common { background: rgba(145, 140, 146, 0.24); color: #c7c3c9; border: 1px solid rgba(180, 175, 182, 0.25); }
+.rarity-tag.rarity-usable { background: rgba(196, 168, 134, 0.20); color: #ebd7be; border: 1px solid rgba(215, 186, 152, 0.28); }
+.rarity-tag.rarity-fine { background: rgba(94, 176, 178, 0.22); color: #9de8e8; border: 1px solid rgba(120, 210, 212, 0.36); }
+.rarity-tag.rarity-rare { background: rgba(243, 164, 93, 0.26); color: #ffdfa8; border: 1px solid rgba(255, 206, 132, 0.58); box-shadow: 0 0 10px rgba(243, 164, 93, 0.28); }

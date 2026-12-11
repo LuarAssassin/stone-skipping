@@ -1,6 +1,6 @@
 # Third-party notices
 
-This notice applies to the dependencies and adaptations identified below. It does not assign a license to the Stone Skipping project as a whole.
+This notice applies to the dependencies and adaptations identified below. The Stone Skipping project itself is licensed under the MIT License (see [LICENSE](LICENSE)).
 
 ## Evan Wallace — WebGL Water (MIT)
 
@@ -13,7 +13,7 @@ Copyright 2011 Evan Wallace. Upstream source headers explicitly release WebGL Wa
 
 Adaptations in `src/rendering/coherent.ts`: `updateShader` four-neighbour height/velocity propagation, parameterised by metre-scale cell spacing and CFL-safe substeps, with .995 damping per 1/120 s distributed across substeps; `normalShader` gradient normals; `moveSphereShader` old-volume return/new-volume removal with an oriented elliptical, finite-depth source replacing the sphere. `renderer.js` caustics vertex refraction and fragment derivative-area focusing are adapted in the caustic material. Pool dimensions, light, source kernel, framebuffer plumbing and Three integration differ. The project-authored `Session` contact-impulse accumulator and `momentumSource` discrete-normalized Gaussian reaction injection are not upstream Evan algorithms; they use N·s inputs, 1000 kg/m³ water density and an empirical 0.04 m participating depth, as implemented in `src/simulation/water-grid.ts` and `src/rendering/coherent.ts`. World-unit source support, cell-integrated displacement normalisation, substep source interpolation and matched cell-space upload precision are project-authored adaptations. No upstream license text has been changed. `src/rendering/water.ts` combines these state textures with Three Water reflection, custom screen-space transmission and absorption; this is not Evan's full raytraced pool renderer.
 
-No upstream tile or cubemap photographs are used. The calibration bed is generated locally in `world.ts` with deterministic arithmetic/noise, and the sky is a local procedural gradient/sun shader. The stone asset is the project's existing Blender asset. No license is assigned to the whole project here.
+No upstream tile or cubemap photographs are used. The calibration bed is generated locally in `world.ts` with deterministic arithmetic/noise, and the sky is a local procedural gradient/sun shader. The stone asset is the project's existing Blender asset.
 
 ## Three.js (MIT)
 

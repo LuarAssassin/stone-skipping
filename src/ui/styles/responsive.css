@@ -1,0 +1,388 @@
+/* Mobile / narrow screens */
+@media (max-width: 980px) {
+  #gesture-hud {
+    bottom: 16px;
+    width: min(360px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
+  :root {
+    --hud-top: max(10px, calc(env(safe-area-inset-top) + 6px));
+    --hud-right: max(12px, calc(env(safe-area-inset-right) + 6px));
+    --hud-bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
+    --hud-left: max(12px, calc(env(safe-area-inset-left) + 6px));
+    --hud-width: calc(100% - var(--hud-left) - var(--hud-right));
+  }
+
+  .cinema-header {
+    left: var(--hud-left);
+    top: calc(var(--hud-top) + 9px);
+    gap: 0;
+  }
+
+  .cinema-header h1 {
+    font-size: 19px;
+    letter-spacing: 0.09em;
+    text-shadow: 0 1px 4px rgba(8, 13, 24, 0.8), 0 3px 12px rgba(8, 13, 24, 0.48);
+  }
+
+  .best-badge {
+    position: absolute;
+    top: 41px;
+    left: 0;
+    white-space: nowrap;
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  .best-badge strong { font-size: 11px; }
+
+  .cinema-header .subtitle,
+  .title-rule,
+  .glass-pill kbd,
+  .forage-btn kbd,
+  #weather-label,
+  #audio-label,
+  #lab-toggle .pill-text,
+  #weather-toggle .theme-caret {
+    display: none;
+  }
+
+  .hud-top-right {
+    right: var(--hud-right);
+    top: var(--hud-top);
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-top-right .glass-pill {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  #theme-label {
+    max-width: 5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .theme-menu,
+  .weather-menu {
+    max-height: min(60dvh, 370px);
+    overscroll-behavior: contain;
+  }
+
+  .theme-option,
+  .weather-option { min-height: 44px; }
+
+  .hud-score {
+    top: calc(var(--hud-top) + 50px);
+    gap: 9px;
+    padding: 5px 12px;
+  }
+
+  .hud-score strong { font-size: 20px; }
+  .hud-score .metric { gap: 5px; }
+  .hud-score small { white-space: nowrap; }
+
+  body:not([data-throw-hud="flight"]):not([data-throw-hud="replay"]) .hud-score,
+  body:not([data-throw-hud="ready"]) .best-badge,
+  body:not([data-throw-hud="ready"]) #hand-panel,
+  body:not([data-throw-hud="aim"]) #gesture-hud,
+  body:not([data-throw-hud="result"]) #result-toast,
+  body.lab-open :is(#hand-panel, #first-pull-hint, #gesture-hud, #result-toast, #replay-return) {
+    display: none;
+  }
+
+  .stone-pill {
+    left: var(--hud-left);
+    right: var(--hud-right);
+    bottom: var(--hud-bottom);
+    transform: none;
+    width: auto;
+    max-width: 420px;
+    margin-inline: auto;
+    justify-content: space-between;
+    padding: 5px 6px 5px 12px;
+    gap: 8px;
+    background: var(--glass-bg-strong);
+  }
+
+  .stone-pill-meta,
+  .hand-title-row,
+  #hand-stone-name {
+    min-width: 0;
+  }
+
+  #hand-stone-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stone-pill-posture,
+  #hand-stone-rarity {
+    display: none;
+  }
+
+  .stone-pill-actions {
+    padding: 0;
+    border: 0;
+    gap: 5px;
+  }
+
+  .forage-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 7px;
+    white-space: nowrap;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  .first-pull-hint {
+    top: auto;
+    bottom: calc(var(--hud-bottom) + 62px);
+    transform: translateX(-50%);
+    max-width: var(--hud-width);
+    border: 0;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    background: var(--glass-bg-strong);
+  }
+
+  #gesture-hud {
+    width: min(380px, var(--hud-width));
+    bottom: var(--hud-bottom);
+    padding: 10px 14px;
+  }
+
+  .result-toast {
+    bottom: var(--hud-bottom);
+    width: min(440px, var(--hud-width));
+    max-height: min(65dvh, calc(100dvh - var(--hud-top) - var(--hud-bottom) - 52px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "meta toggle" "score toggle" "actions actions" "details details";
+    gap: 4px 10px;
+    padding: 12px;
+    background: var(--glass-bg-strong);
+  }
+
+  .result-toast, #gesture-hud, .first-pull-hint, #replay-return {
+    left: calc(50% + (var(--hud-left) - var(--hud-right)) / 2);
+  }
+
+  .result-toast.visible { pointer-events: auto; }
+  .result-head { grid-area: meta; flex-wrap: wrap; gap: 4px 7px; letter-spacing: 0.04em; }
+  .result-stats { grid-area: score; }
+
+  #result-detail-toggle {
+    grid-area: toggle;
+    display: inline-flex;
+    justify-content: center;
+    min-width: 56px;
+    min-height: 44px;
+    padding: 6px 8px;
+    box-shadow: none;
+  }
+
+  .result-actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .result-actions button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 5px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .result-details {
+    grid-area: details;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    align-items: center;
+    gap: 7px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 0 2px;
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .result-details > * { flex-shrink: 0; }
+  #result-detail-toggle[aria-expanded="false"] ~ .result-details,
+  .result-hint { display: none; }
+
+  .result-replay-bar .seg {
+    min-height: 44px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  body[data-throw-hud="replay"] #replay-return {
+    position: fixed;
+    bottom: var(--hud-bottom);
+    transform: translateX(-50%);
+    display: inline-flex;
+    min-height: 44px;
+    pointer-events: auto;
+  }
+
+  body.lab-open[data-throw-hud="replay"] #replay-return { display: none; }
+
+  .forage-top-bar {
+    left: var(--hud-left);
+    right: var(--hud-right);
+    top: var(--hud-top);
+    gap: 6px;
+  }
+
+  .forage-top-bar button,
+  .forage-action,
+  .tune-spin-btn,
+  .pocket-pick,
+  .pocket-drop,
+  .lab-head .icon-btn { min-height: 44px; }
+
+  .forage-hud.is-inspecting .forage-top-bar { justify-content: flex-end; }
+  .forage-hud.is-inspecting :is(.forage-banner, .career-pill, #forage-walk-more, .forage-pocket) { display: none; }
+  .forage-pocket { bottom: var(--hud-bottom); }
+  .forage-caption {
+    bottom: calc(var(--hud-bottom) + 63px);
+    width: min(440px, var(--hud-width));
+    padding: 10px 12px;
+  }
+
+  .forage-caption.inspecting {
+    bottom: var(--hud-bottom);
+    max-height: min(60dvh, calc(100dvh - var(--hud-top) - var(--hud-bottom) - 52px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+  }
+
+  .forage-cap-head, .inspect-btns { flex-wrap: wrap; gap: 5px; }
+
+  .tune-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  aside.lab-drawer {
+    max-width: 100%;
+    padding-top: var(--hud-top);
+    padding-right: var(--hud-right);
+    padding-bottom: var(--hud-bottom);
+  }
+
+  body.mobile-web-mode #lab-toggle,
+  body.mobile-web-mode #open-tune,
+  body.mobile-web-mode #hand-same-throw,
+  body.mobile-web-mode #result-same-power,
+  body.mobile-web-mode #forage-compare,
+  body.mobile-web-mode #forage-collect,
+  body.mobile-web-mode .forage-pocket,
+  body.mobile-web-mode .career-pill,
+  body.mobile-web-mode .tune-mode-seg,
+  body.mobile-web-mode .tune-grid {
+    display: none !important;
+  }
+
+  body.mobile-web-mode[data-throw-hud="aim"] .hud-top-right,
+  body.mobile-web-mode[data-throw-hud="flight"] .hud-top-right {
+    display: none;
+  }
+
+  body.mobile-web-mode .hud-score {
+    top: var(--hud-top);
+  }
+
+  body.mobile-web-mode .best-badge {
+    top: 38px;
+    padding: 4px 10px;
+    font-size: 11px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-soft);
+  }
+
+  body.mobile-web-mode .hud-top-right .glass-pill {
+    min-width: 40px;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 11px;
+  }
+
+  body.mobile-web-mode #weather-toggle,
+  body.mobile-web-mode #audio-toggle {
+    width: 40px;
+    padding: 0;
+  }
+
+  body.mobile-web-mode .stone-pill {
+    max-width: 420px;
+    margin-inline: auto;
+    padding: 6px 8px 6px 14px;
+  }
+
+  body.mobile-web-mode .forage-btn {
+    min-height: 42px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  body.mobile-web-mode #gesture-hud #power {
+    height: 10px;
+  }
+
+  body.mobile-web-mode #gesture-hud.high-charge {
+    border-color: rgba(255, 214, 146, 0.62);
+  }
+
+  body.mobile-web-mode #gesture-hud.high-charge #power {
+    box-shadow: 0 0 12px rgba(255, 206, 128, 0.42);
+  }
+
+  body.mobile-web-mode #gesture-hud[data-aim-zone="close"] #aim { color: #ff9b9b; }
+  body.mobile-web-mode #gesture-hud[data-aim-zone="optimal"] #aim { color: #8ef0c6; }
+  body.mobile-web-mode #gesture-hud[data-aim-zone="far"] #aim { color: #ffd984; }
+
+  body.mobile-web-mode .result-stats {
+    font-size: 26px;
+  }
+
+  body.mobile-web-mode .result-actions {
+    grid-template-columns: 1.2fr 1fr 0.85fr;
+    gap: 7px;
+  }
+
+  body.mobile-web-mode .result-actions button {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+
+  body.mobile-web-mode .forage-caption {
+    bottom: var(--hud-bottom);
+  }
+
+  body.mobile-web-mode .inspect-btns {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+}

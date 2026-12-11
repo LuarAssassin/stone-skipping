@@ -8,10 +8,10 @@ import {
     MAX_COLLECTION_SIZE,
     STANDARD_STONE,
     STONE_ARCHETYPES,
-    StoneBox,
     stoneFromManifestEntry,
     type StoneManifest,
 } from '../src/simulation/stones';
+import { StoneBox } from '../src/simulation/stone-box';
 import { parseSnapshot, sampleThrow } from '../src/simulation/launch-randomness';
 import { Session } from '../src/app/session';
 import { PullThrowGesture } from '../src/input/pull-gesture';
@@ -62,7 +62,7 @@ test('shore foraging mixes blunt and quality stones and StoneBox enforces capaci
     assert.equal(shore.length, 5);
     assert.ok(shore.some(s => s.rarity === 'common'), 'shore should include at least one imperfect/blunt stone');
 
-    const box = new StoneBox(false);
+    const box = new StoneBox();
     assert.equal(box.stones.length, 1);
     for (let i = 0; i < MAX_COLLECTION_SIZE + 2; i++) {
         const extra = instantiateStone(STONE_ARCHETYPES[i % STONE_ARCHETYPES.length], 500 + i);
@@ -96,6 +96,31 @@ test('PullThrowGesture maps pull-back to speed, preserves spin sign, and rewards
     const released = g.release({ pointerId: 1, clientX: 600, clientY: 640, timeStamp: 450 });
     assert.ok(released);
     assert.ok(released.temperatureScale > 0 && released.temperatureScale <= 1);
+});
+
+test('holding in place charges to full power and waits for release', () => {
+    const origin = { pointerId: 1, clientX: 500, clientY: 300, timeStamp: 100 };
+    const gesture = new PullThrowGesture();
+    gesture.begin(origin, { left: 0, top: 0, width: 1000, height: 800 }, DEFAULT);
+
+    assert.ok(gesture.preview(1300)!.power > 0.58);
+    assert.equal(gesture.preview(1740)!.power, 1);
+    const released = gesture.release({ ...origin, timeStamp: 2200 })!;
+    assert.equal(released.power, 1);
+    assert.equal(released.target.speed, 25.5);
+});
+
+test('holding a partial pull keeps its power while release timing advances', () => {
+    const origin = { pointerId: 1, clientX: 500, clientY: 300, timeStamp: 100 };
+    const gesture = new PullThrowGesture();
+    gesture.begin(origin, { left: 0, top: 0, width: 1000, height: 800 }, DEFAULT);
+    gesture.move({ ...origin, clientY: 450, timeStamp: 300 });
+
+    const initial = gesture.preview(300)!;
+    const held = gesture.preview(2200)!;
+    assert.ok(initial.power > 0 && initial.power < 1);
+    assert.equal(held.power, initial.power);
+    assert.notEqual(held.wristCursor, initial.wristCursor);
 });
 
 test('Blender stone manifest loads cleanly, every GLB exists on disk, foraging is strictly unique, and plunge_boulder vs master_disc behave physically', () => {

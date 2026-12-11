@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { MAX_SPRAY, MAX_RIBBONS, sprayPosition, ribbonPoint, lipDetach, type ContactSpray } from '../simulation/spray';
 import type { WaterGrid } from '../simulation/water-grid';
 import { SUN_DIRECTION } from './sunset-env';
+import { themeSunDirection, type SceneTheme } from './themes';
 
 export function createSpray(surfaceHeight: THREE.IUniform, grid: WaterGrid) {
-    const dropMaterial=new THREE.MeshPhysicalMaterial({
-        color:0xfff1e2,emissive:0x5c3018,emissiveIntensity:0.22,
-        roughness:.06,transmission:.90,thickness:.0025,ior:1.333
+    const dropMaterial=new THREE.MeshStandardMaterial({
+        color:0xe8f2ff,emissive:0x36506e,emissiveIntensity:0.28,
+        roughness:.12,metalness:.05,transparent:true,opacity:.82
     });
     const drops=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),dropMaterial,MAX_SPRAY);
     drops.frustumCulled=false;
@@ -24,14 +25,17 @@ export function createSpray(surfaceHeight: THREE.IUniform, grid: WaterGrid) {
     geometry.setAttribute('sheetOptics',optics);
     geometry.setIndex(indices);
     geometry.setDrawRange(0,0);
-    const material=new THREE.MeshPhysicalMaterial({
-        color:0xffefe0,roughness:.075,transmission:.91,thickness:.0035,ior:1.333,
-        side:THREE.DoubleSide,transparent:true,opacity:.92,depthWrite:false
+    const sheetSunDir = { value: SUN_DIRECTION.clone() };
+    const sheetRimColor = { value: new THREE.Color('#ffd096') };
+    const material=new THREE.MeshStandardMaterial({
+        color:0xeef5ff,roughness:.14,metalness:.04,
+        side:THREE.DoubleSide,transparent:true,opacity:.78,depthWrite:false
     });
     material.onBeforeCompile=shader=>{
         shader.uniforms.surfaceHeight=surfaceHeight;
         shader.uniforms.domain={value:new THREE.Vector2(grid.sizeX,grid.sizeZ)};
-        shader.uniforms.uSunDir={value:SUN_DIRECTION.clone()};
+        shader.uniforms.uSunDir=sheetSunDir;
+        shader.uniforms.uRimColor=sheetRimColor;
         shader.vertexShader='attribute vec3 sheetOptics; varying vec2 lip; varying vec3 vSheetWorldPos; varying vec3 vSheetWorldNormal; uniform sampler2D surfaceHeight; uniform vec2 domain;\n'+shader.vertexShader
             .replace('#include <begin_vertex>',`#include <begin_vertex>
                 vec2 uvWater=vec2(position.x/domain.x,position.z/domain.y+.5);
@@ -40,22 +44,28 @@ export function createSpray(surfaceHeight: THREE.IUniform, grid: WaterGrid) {
             .replace('#include <project_vertex>',`#include <project_vertex>
                 vSheetWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;
                 vSheetWorldNormal=normalize(mat3(modelMatrix)*objectNormal);`);
-        shader.fragmentShader='varying vec2 lip; varying vec3 vSheetWorldPos; varying vec3 vSheetWorldNormal; uniform vec3 uSunDir;\n'+shader.fragmentShader
+        shader.fragmentShader='varying vec2 lip; varying vec3 vSheetWorldPos; varying vec3 vSheetWorldNormal; uniform vec3 uSunDir; uniform vec3 uRimColor;\n'+shader.fragmentShader
             .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=lip.x;')
-            .replace('#include <transmission_fragment>',THREE.ShaderChunk.transmission_fragment.replace(
-                'material.thickness = thickness;','material.thickness = thickness * mix(.12,1.9,lip.y);'))
             .replace('#include <dithering_fragment>',`
                 vec3 vDirSheet=normalize(cameraPosition-vSheetWorldPos);
                 float backScatter=pow(max(0.0,dot(-vDirSheet,uSunDir)),2.6);
                 float rimEdge=pow(1.0-abs(dot(normalize(vSheetWorldNormal),vDirSheet)),2.0);
-                gl_FragColor.rgb+=vec3(1.15,0.68,0.34)*(0.18+0.62*backScatter)*(0.35+0.65*rimEdge)*lip.x;
+                gl_FragColor.rgb+=uRimColor*(0.20+0.62*backScatter)*(0.35+0.65*rimEdge)*lip.x;
                 #include <dithering_fragment>`);
     };
     const sheets=new THREE.Mesh(geometry,material),mesh=new THREE.Group();
     sheets.frustumCulled=false;
     mesh.add(drops,sheets);
     const across=new THREE.Vector3(),along=new THREE.Vector3(),edge=new THREE.Vector3();
-    return {mesh,drops,sheets,update(spray:ContactSpray,time:number) {
+    function applyTheme(theme: SceneTheme) {
+        sheetSunDir.value.copy(themeSunDirection(theme));
+        sheetRimColor.value.set(theme.water.sunColor);
+        const foam = new THREE.Color(...theme.water.foamLit);
+        dropMaterial.color.copy(foam);
+        dropMaterial.emissive.copy(foam).multiplyScalar(0.32);
+        material.color.copy(foam);
+    }
+    return {mesh,drops,sheets,applyTheme,update(spray:ContactSpray,time:number) {
         let count=0;
         for(const drop of spray.drops) {
             const age=time-drop.birth,free=age-(drop.detach??0);

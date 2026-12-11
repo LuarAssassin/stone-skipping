@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { scenePackFiles } from '../src/rendering/asset-manifests';
 import {
     DEFAULT_THEME_ID,
     SCENE_THEMES,
@@ -152,6 +153,7 @@ test('all 10 Blender scene packs and manifests exist and match exact byte sizes 
         assert.equal(manifest.packId, id);
         assert.equal(manifest.assets.length, count, `${id} expected ${count} assets`);
         const layoutFiles = new Set(getPlacementsForPack(id).map(p => p.asset));
+        assert.deepEqual(scenePackFiles(manifest, id), layoutFiles, `[${id}] runtime file list must match the placements`);
         for (const entry of manifest.assets) {
             const st = statSync(resolve(dir, entry.file));
             assert.ok(st.size > 10_000, `[${id}] ${entry.file} unexpectedly small (${st.size} bytes)`);

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-xhs/
+dist-xhs.zip
 *.log
 /public/assets/stone.glb
 .DS_Store

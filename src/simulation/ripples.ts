@@ -1,8 +1,10 @@
 import type { Contact } from './physics';
 import type { StoneSpec } from './stones';
 
-export const MAX_RIPPLE_PACKETS = 48;
 export const RIPPLE_LIFETIME = 9.0;
+export const RIPPLE_FRONT_SCALE = 1.48;
+export const RIPPLE_INITIAL_RADIUS = 0.12;
+export const RIPPLE_MARGIN = 0.35;
 const GRAVITY = 9.81;
 const VISCOSITY = 0.000095;
 
@@ -18,6 +20,10 @@ export interface RipplePacket {
 }
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+function smoothFraction(value: number) {
+    const t = clamp(value, 0, 1);
+    return t * t * (3 - 2 * t);
+}
 
 /** Extract active dispersive ripple wave-packets deterministically from real physical Contacts.
  *  Every contact radiates 360° concentric gravity-capillary rings with forward bias scaled by
@@ -31,10 +37,9 @@ export function extractRipplePackets(
     const active: RipplePacket[] = [];
     const stoneRadius = Math.sqrt(Math.max(1e-6, stone.a * stone.b));
 
-    for (let i = contacts.length - 1; i >= 0 && active.length < MAX_RIPPLE_PACKETS; i--) {
-        const c = contacts[i];
+    for (const c of contacts) {
         const age = visualTime - c.time;
-        if (age < 0 || age > RIPPLE_LIFETIME) continue;
+        if (age < 0 || age >= RIPPLE_LIFETIME) continue;
 
         const vx = c.velocity.x;
         const vz = c.velocity.z;
@@ -72,11 +77,11 @@ export function extractRipplePackets(
         });
     }
 
-    return active.reverse();
+    return active;
 }
 
-/** CPU reference evaluator matching the exact GLSL Cauchy-Poisson dispersive wave-packet shader.
- *  Returns surface height (m) and exact analytical gradient (dh/dx, dh/dz) at world (x, z, time). */
+/** CPU reference before pixel filtering. Height is in metres and slopes use the
+ * analytical derivative of the wave phase with the local envelope held fixed. */
 export function evaluateRippleField(
     packets: readonly RipplePacket[],
     x: number,
@@ -93,10 +98,10 @@ export function evaluateRippleField(
 
         const px = x - p.x;
         const pz = z - p.z;
-        const leadRadius = p.waveSpeed * 1.48 * tau + 0.12;
-        if (Math.abs(px) > leadRadius + 0.35 || Math.abs(pz) > leadRadius + 0.35) continue;
+        const leadRadius = p.waveSpeed * RIPPLE_FRONT_SCALE * tau + RIPPLE_INITIAL_RADIUS;
+        if (Math.abs(px) > leadRadius + RIPPLE_MARGIN || Math.abs(pz) > leadRadius + RIPPLE_MARGIN) continue;
         const dist = Math.hypot(px, pz);
-        if (dist > leadRadius + 0.35) continue;
+        if (dist > leadRadius + RIPPLE_MARGIN) continue;
 
         // Slight early contact-sweep elongation along travel axis, naturally rounding into circles as r >> sweep
         const sweep = 0.095 * (p.forwardBias / 0.44);
@@ -119,11 +124,11 @@ export function evaluateRippleField(
         // Physical viscous cutoff kills ultra-short center waves, leaving a calm pond eye & 4–7 crisp rings
         const viscous = Math.exp(-VISCOSITY * k * k * tEff);
         // Smooth outer leading front cutoff (finite stone cannot excite infinitely long waves)
-        const frontEdge = clamp((leadRadius - r) / (0.14 + 0.36 * leadRadius), 0, 1);
-        const frontSmooth = frontEdge * frontEdge * (3 - 2 * frontEdge);
+        const frontWidth = Math.min(leadRadius, 0.14 + 0.36 * leadRadius);
+        const frontSmooth = smoothFraction((leadRadius - r) / frontWidth);
         // Gentle center birth fade
-        const birthFade = clamp(tau / 0.045, 0, 1);
-        const timeDecay = Math.exp(-0.24 * tau) * clamp((RIPPLE_LIFETIME - tau) / 1.2, 0, 1);
+        const birthFade = smoothFraction(tau / 0.045);
+        const timeDecay = Math.exp(-0.24 * tau) * smoothFraction((RIPPLE_LIFETIME - tau) / 1.2);
         const spread = 1 / Math.sqrt(1 + 2.4 * r);
 
         // 360° radiation with directional forward bias
@@ -131,7 +136,7 @@ export function evaluateRippleField(
         const dirWeight = 1 + p.forwardBias * cosTheta;
 
         const env = p.amplitude * dirWeight * viscous * frontSmooth * birthFade * timeDecay * spread;
-        if (env < 1e-7) continue;
+        if (env < 1e-6) continue;
 
         const s = Math.sin(phase);
         const c = Math.cos(phase);

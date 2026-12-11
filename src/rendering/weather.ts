@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { defaultWeatherId } from '../adapters/runtime-profile';
+import { readStoredString, writeStoredString } from '../adapters/xhs-bridge';
 import type { SceneTheme } from './themes';
 
 export type WeatherId = 'clear' | 'mist' | 'rain' | 'fireflies';
@@ -86,26 +88,15 @@ export function getWeatherPreset(id?: string): WeatherPreset {
 }
 
 export function loadSavedWeatherId(): WeatherId {
-    try {
-        if (typeof localStorage === 'undefined') return DEFAULT_WEATHER_ID;
-        const saved = localStorage.getItem(WEATHER_STORAGE_KEY);
-        if (saved && WEATHER_PRESETS.some(w => w.id === saved)) {
-            return saved as WeatherId;
-        }
-    } catch {
-        // ignore storage errors
+    const saved = readStoredString(WEATHER_STORAGE_KEY);
+    if (saved && WEATHER_PRESETS.some(w => w.id === saved)) {
+        return saved as WeatherId;
     }
-    return DEFAULT_WEATHER_ID;
+    return defaultWeatherId();
 }
 
 export function saveWeatherId(id: WeatherId) {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(WEATHER_STORAGE_KEY, id);
-        }
-    } catch {
-        // ignore storage errors
-    }
+    writeStoredString(WEATHER_STORAGE_KEY, id);
 }
 
 function hash1(n: number): number {

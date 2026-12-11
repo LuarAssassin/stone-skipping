@@ -58,13 +58,14 @@ const CinematicGradeShader = {
 export function createPostPipeline(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera
+    camera: THREE.PerspectiveCamera,
+    targetType: THREE.TextureDataType = THREE.HalfFloatType
 ) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const renderTarget = new THREE.WebGLRenderTarget(
         Math.max(1, size.x),
         Math.max(1, size.y),
-        { type: THREE.HalfFloatType }
+        { type: targetType }
     );
 
     const composer = new EffectComposer(renderer, renderTarget);

@@ -1,0 +1,393 @@
+.xhs-only {
+  display: none;
+}
+
+/* Occam's Razor simplified layout for Xiaohongshu MiniTool (Chrome 61 baseline + modern enhancement) */
+body.xhs-mode {
+  --hud-top: 12px;
+  --hud-top: max(10px, calc(var(--xhs-safe-top, env(safe-area-inset-top, 0px)) + 6px));
+  --hud-right: 12px;
+  --hud-right: max(12px, calc(env(safe-area-inset-right, 0px) + 6px));
+  --hud-bottom: 16px;
+  --hud-bottom: max(14px, calc(var(--xhs-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px));
+  --hud-left: 12px;
+  --hud-left: max(12px, calc(env(safe-area-inset-left, 0px) + 6px));
+  --hud-width: calc(100% - var(--hud-left) - var(--hud-right));
+}
+
+body.xhs-mode .xhs-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.xhs-mode .xhs-only[hidden] {
+  display: none;
+}
+
+/* Expanded selectors (no :is()) for Android 8.1 / Chrome 61 WebView compatibility */
+body.xhs-mode #lab-toggle,
+body.xhs-mode aside.lab-drawer,
+body.xhs-mode .cinema-header .subtitle,
+body.xhs-mode .title-rule,
+body.xhs-mode .stone-pill-posture,
+body.xhs-mode #hand-stone-rarity,
+body.xhs-mode #hand-same-throw,
+body.xhs-mode #open-tune,
+body.xhs-mode #result-detail-toggle,
+body.xhs-mode #result-same-power,
+body.xhs-mode #result-details,
+body.xhs-mode .tune-mode-seg,
+body.xhs-mode .tune-grid,
+body.xhs-mode #forage-compare,
+body.xhs-mode #forage-collect,
+body.xhs-mode .forage-pocket,
+body.xhs-mode .career-pill,
+body.xhs-mode #forage-traits,
+body.xhs-mode #forage-stone-dims,
+body.xhs-mode #forage-stone-style,
+body.xhs-mode #forage-stone-guide,
+body.xhs-mode .glass-pill kbd,
+body.xhs-mode .forage-btn kbd,
+body.xhs-mode .forage-action kbd,
+body.xhs-mode #weather-label,
+body.xhs-mode #audio-label,
+body.xhs-mode #weather-toggle .theme-caret {
+  display: none !important;
+}
+
+body.xhs-mode .cinema-header {
+  left: var(--hud-left);
+  top: var(--xhs-capsule-top, calc(var(--hud-top) + 6px));
+}
+
+body.xhs-mode .cinema-header h1 {
+  font-size: 21px;
+  letter-spacing: 0.14em;
+}
+
+body.xhs-mode .best-badge {
+  position: fixed;
+  left: var(--hud-left);
+  top: var(--xhs-capsule-bottom, calc(var(--hud-top) + 42px));
+  height: 36px;
+  min-height: 36px;
+  margin-left: 0;
+  padding: 0 11px;
+  align-items: center;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-soft);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+body.xhs-mode .best-badge strong {
+  font-size: 13px;
+}
+
+body.xhs-mode .hud-top-right {
+  right: var(--hud-right);
+  top: var(--xhs-capsule-bottom, calc(var(--hud-top) + 42px));
+}
+
+body.xhs-mode .hud-top-right > * + * {
+  margin-left: 6px;
+}
+
+body.xhs-mode .hud-top-right .glass-pill {
+  height: 36px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  justify-content: center;
+  font-size: 12px;
+}
+
+body.xhs-mode #weather-toggle,
+body.xhs-mode #audio-toggle {
+  width: 36px;
+  padding: 0;
+}
+
+body.xhs-mode .forage-top-bar {
+  top: var(--xhs-capsule-bottom, calc(var(--hud-top) + 42px));
+  left: var(--hud-left);
+  right: var(--hud-right);
+}
+
+body.xhs-mode .forage-banner {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+body.xhs-mode .forage-top-actions {
+  gap: 0;
+}
+
+body.xhs-mode .forage-top-actions > * + * {
+  margin-left: 6px;
+}
+
+body.xhs-mode .forage-top-actions .forage-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.xhs-mode:not([data-throw-hud="flight"]):not([data-throw-hud="replay"]) .hud-score,
+body.xhs-mode:not([data-throw-hud="ready"]) .best-badge,
+body.xhs-mode:not([data-throw-hud="ready"]) #hand-panel,
+body.xhs-mode:not([data-throw-hud="aim"]) #gesture-hud,
+body.xhs-mode:not([data-throw-hud="result"]) #result-toast,
+body.xhs-mode[data-throw-hud="aim"] .hud-top-right,
+body.xhs-mode[data-throw-hud="flight"] .hud-top-right,
+body.xhs-mode[data-throw-hud="replay"] .hud-top-right {
+  display: none;
+}
+
+body.xhs-mode .hud-score {
+  top: var(--xhs-capsule-bottom, var(--hud-top));
+}
+
+body.xhs-mode .stone-pill {
+  left: var(--hud-left);
+  right: var(--hud-right);
+  bottom: var(--hud-bottom);
+  transform: none;
+  width: auto;
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+  justify-content: space-between;
+  padding: 6px 8px 6px 14px;
+  background: var(--glass-bg-strong);
+}
+
+body.xhs-mode .stone-pill-actions {
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+body.xhs-mode .forage-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+body.xhs-mode .first-pull-hint {
+  top: auto;
+  bottom: calc(var(--hud-bottom) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  background: var(--glass-bg-strong);
+}
+
+body.xhs-mode #gesture-hud {
+  left: 50%;
+  bottom: var(--hud-bottom);
+  width: var(--hud-width);
+  max-width: 380px;
+  padding: 11px 15px 12px;
+}
+
+body.xhs-mode #gesture-hud #power {
+  height: 10px;
+}
+
+body.xhs-mode #gesture-hud.high-charge {
+  border-color: rgba(255, 214, 146, 0.62);
+}
+
+body.xhs-mode #gesture-hud.high-charge #power {
+  box-shadow: 0 0 12px rgba(255, 206, 128, 0.42);
+}
+
+body.xhs-mode #gesture-hud[data-aim-zone="close"] #aim {
+  color: #ff9b9b;
+}
+
+body.xhs-mode #gesture-hud[data-aim-zone="optimal"] #aim {
+  color: #8ef0c6;
+}
+
+body.xhs-mode #gesture-hud[data-aim-zone="far"] #aim {
+  color: #ffd984;
+}
+
+body.xhs-mode .result-toast {
+  left: 50%;
+  bottom: var(--hud-bottom);
+  width: var(--hud-width);
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 14px;
+  background: var(--glass-bg-strong);
+}
+
+body.xhs-mode .result-toast.visible {
+  pointer-events: auto;
+}
+
+body.xhs-mode .result-stats {
+  font-size: 28px;
+}
+
+body.xhs-mode .result-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.85fr;
+  grid-gap: 7px;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+body.xhs-mode .result-actions button {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+body.xhs-mode[data-throw-hud="replay"] #replay-return {
+  position: fixed;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  transform: translateX(-50%);
+  display: inline-flex;
+  min-height: 44px;
+  pointer-events: auto;
+}
+
+body.xhs-mode .forage-caption {
+  bottom: var(--hud-bottom);
+  width: var(--hud-width);
+  max-width: 400px;
+  padding: 12px 14px;
+}
+
+body.xhs-mode .inspect-btns {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  grid-gap: 8px;
+  gap: 8px;
+  width: 100%;
+}
+
+body.xhs-mode .forage-action {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* Share Poster Modal */
+.share-modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: rgba(5, 9, 18, 0.86);
+  pointer-events: auto;
+}
+
+@supports ((-webkit-backdrop-filter: blur(12px)) or (backdrop-filter: blur(12px))) {
+  .share-modal {
+    background: rgba(5, 9, 18, 0.76);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+.share-modal[hidden] {
+  display: none;
+}
+
+.share-sheet {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.share-sheet > * + * {
+  margin-top: 10px;
+}
+
+.share-preview-wrap {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(218, 232, 255, 0.25);
+  box-shadow: 0 22px 54px rgba(2, 5, 14, 0.72);
+  background: #0b1424;
+}
+
+.share-poster-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.share-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.share-actions {
+  width: 100%;
+  display: flex;
+}
+
+.share-actions > button + button {
+  margin-left: 8px;
+}
+
+.share-actions button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.share-actions button.primary {
+  background: var(--primary-grad);
+  border-color: var(--glass-border-strong);
+  color: #fffaf4;
+  font-weight: 500;
+}
+
+.share-actions button[hidden] {
+  display: none;
+}

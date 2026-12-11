@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { StoneSpec } from '../simulation/stones';
+import { loadGlbAsset } from '../adapters/asset-transport';
+import { loadOptionalAsset } from './optional-asset';
 
 const loader = new GLTFLoader();
 const glbCache = new Map<string, THREE.Group | null>();
@@ -106,21 +108,11 @@ function loadGlbTemplate(path: string): Promise<THREE.Group | null> {
     if (glbCache.has(path)) return Promise.resolve(glbCache.get(path) ?? null);
     const pending = glbInFlight.get(path);
     if (pending) return pending;
-    const promise = new Promise<THREE.Group | null>(resolve => {
-        loader.load(
-            path,
-            gltf => {
-                glbCache.set(path, gltf.scene);
-                glbInFlight.delete(path);
-                resolve(gltf.scene);
-            },
-            undefined,
-            () => {
-                glbCache.set(path, null);
-                glbInFlight.delete(path);
-                resolve(null);
-            }
-        );
+    const promise = loadOptionalAsset(loadGlbAsset(loader, path)).then(gltf => {
+        const template = gltf?.scene ?? null;
+        glbCache.set(path, template);
+        glbInFlight.delete(path);
+        return template;
     });
     glbInFlight.set(path, promise);
     return promise;
@@ -174,10 +166,10 @@ function applyWatershedMaterialGrading(mat: THREE.MeshStandardMaterial, shoreWet
                 `#include <map_fragment>
                 {
                     float stoneLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                    vec3 desat = mix(vec3(stoneLum), diffuseColor.rgb, 0.44);
-                    // Warm-neutral wet twilight river silt tone matching the 2K Cycles shore bed
+                    vec3 desat = mix(vec3(stoneLum), diffuseColor.rgb, 0.72);
+                    // Subtle river-silt harmonization while preserving each stone's natural mineral color
                     vec3 riverSilt = vec3(0.22, 0.195, 0.18) * (0.45 + 0.94 * stoneLum);
-                    diffuseColor.rgb = mix(desat, riverSilt, 0.34) * uShoreDarken;
+                    diffuseColor.rgb = mix(desat, riverSilt, 0.16) * uShoreDarken;
                 }`
             )
             .replace(
@@ -248,11 +240,11 @@ export function populateStoneGroup(
         return;
     }
 
-    void loadGlbTemplate(stone.glbPath).then(template => {
+    return loadGlbTemplate(stone.glbPath).then(template => {
         if (template) {
             applyGlb(template);
         } else if (group.userData.loadToken === token) {
-            onStatus?.(`✓ 程序化米制模型（待 Blender 替换）· ${stone.name}`);
+            onStatus?.(`✓ 程序化米制模型 · ${stone.name}`);
         }
     });
 }
@@ -307,70 +299,4 @@ export function setStoneWetness(group: THREE.Group, wet: boolean) {
             obj.material.color.copy(baseC).multiplyScalar(wet ? 0.72 : 1.0);
         }
     });
-}
-
-/** Dedicated lightweight 3D foreground stage for inspecting & rotating the stone in hand. */
-export function createStonePreviewStage(canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(164, 124, false);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 164 / 124, 0.005, 4);
-    camera.position.set(-0.145, 0.068, 0.135);
-    camera.lookAt(0, 0, 0);
-
-    // Matching sunset lighting rig for the handheld preview stone
-    scene.add(new THREE.HemisphereLight(0x889ec4, 0x5d3927, 1.55));
-    const sun = new THREE.DirectionalLight(0xffb56c, 3.4);
-    sun.position.set(1.6, 0.55, -0.8);
-    scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x6d8bc0, 1.0);
-    rim.position.set(-1.2, 0.9, 1.1);
-    scene.add(rim);
-
-    // Subtle waterline reference disc so tilt & roll angles are immediately legible
-    const horizonRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.056, 0.0585, 48),
-        new THREE.MeshBasicMaterial({ color: 0xffc682, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
-    );
-    horizonRing.rotation.x = -Math.PI / 2;
-    horizonRing.position.y = -0.022;
-    scene.add(horizonRing);
-
-    const holder = new THREE.Group();
-    const spinPivot = new THREE.Group();
-    holder.add(spinPivot);
-    scene.add(holder);
-
-    let spinAngle = 0;
-
-    return {
-        setStone(stone: StoneSpec) {
-            populateStoneGroup(spinPivot, stone);
-            const maxExtent = Math.max(stone.a, stone.b, stone.h * 2.2, 0.032);
-            const dist = maxExtent * 4.4;
-            camera.position.set(-dist * 0.72, dist * 0.34, dist * 0.68);
-            camera.lookAt(0, 0, 0);
-            const ringScale = maxExtent / 0.042;
-            horizonRing.scale.set(ringScale, ringScale, 1);
-            horizonRing.position.y = -Math.max(0.018, stone.h * 1.4);
-        },
-        render(tiltDeg: number, rollDeg: number, spinValue: number, dt: number) {
-            const rad = Math.PI / 180;
-            // Slow visual spin hint matching the chosen clockwise / counter-clockwise spin sign
-            const visualSpinRate = Math.sign(spinValue || 1) * (0.45 + Math.min(2.2, Math.abs(spinValue) * 0.04));
-            spinAngle += visualSpinRate * dt;
-            holder.rotation.set(rollDeg * rad, 0, tiltDeg * rad, 'ZYX');
-            spinPivot.rotation.y = spinAngle;
-            renderer.render(scene, camera);
-        },
-        dispose() {
-            disposeGroupChildren(spinPivot);
-            renderer.dispose();
-        },
-    };
 }

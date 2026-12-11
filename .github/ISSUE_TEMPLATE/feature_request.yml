@@ -1,0 +1,22 @@
+name: Feature Request / 功能或场景建议
+description: 提出新玩法、新场景、物理/渲染改进或体验优化建议
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 想解决什么问题或增加什么体验？ / Motivation
+      description: 描述你希望实现的场景或改进点。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案 / Proposed solution
+      description: 如果有具体的交互、参数、视觉或物理思路，欢迎补充。
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 参与意愿 / Contribution
+      options:
+        - label: 我愿意尝试提交 PR 实现此功能

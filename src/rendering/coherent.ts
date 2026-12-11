@@ -2,9 +2,23 @@ import * as THREE from 'three';
 import {FINE_GRID,validFootprint,interpolateFootprint,displacementScale,displacedRim,momentumSource,slipSources,sweptPressure,reactionFraction,type WaterGrid,type Footprint,type WaterTick} from '../simulation/water-grid';
 export * from '../simulation/water-grid';
 
+export type WaterRenderer = Pick<THREE.WebGLRenderer,
+ 'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'getClearAlpha' | 'setClearColor' | 'clear' | 'render'
+>;
+
+export interface CoherentWaterOptions {
+ targetType?: THREE.TextureDataType;
+ causticWidth?: number;
+ causticHeight?: number;
+ enabled?: boolean;
+}
+
 export class CoherentWater {
  readonly targets:THREE.WebGLRenderTarget[];
- readonly caustics=new THREE.WebGLRenderTarget(1024,512,{type:THREE.HalfFloatType,depthBuffer:false});
+ readonly caustics:THREE.WebGLRenderTarget;
+ private readonly enabled:boolean;
+ private readonly fallbackHeight:THREE.DataTexture;
+ private readonly fallbackCaustics:THREE.DataTexture;
  private causticScene=new THREE.Scene();
  private causticMaterial=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,side:THREE.DoubleSide,uniforms:{state:{value:null},domainSize:{value:new THREE.Vector2()}},vertexShader:`uniform sampler2D state;uniform vec2 domainSize;varying vec3 oldPos,newPos;void main(){vec4 info=texture2D(state,uv);vec3 normal=vec3(info.b,sqrt(max(.001,1.-dot(info.ba,info.ba))),info.a);vec3 light=normalize(vec3(.45,-.82,.35));vec3 flatRay=refract(light,vec3(0.,1.,0.),1./1.333);vec3 ray=refract(light,normal,1./1.333);vec3 origin=vec3(uv.x*domainSize.x,0.,(uv.y-.5)*domainSize.y);oldPos=origin+flatRay*(-.65/flatRay.y);origin.y=info.r;newPos=origin+ray*((-.65-origin.y)/ray.y);gl_Position=vec4(newPos.x/domainSize.x*2.-1.,newPos.z/domainSize.y*2.,0.,1.);}`,fragmentShader:`varying vec3 oldPos,newPos;void main(){float oldArea=length(dFdx(oldPos))*length(dFdy(oldPos));float newArea=length(dFdx(newPos))*length(dFdy(newPos));gl_FragColor=vec4(clamp(oldArea/max(newArea,1e-9),0.,8.),0.,0.,1.);}`});
  private index=0;
@@ -75,8 +89,20 @@ export class CoherentWater {
   }
   gl_FragColor=info;
  }`});
- constructor(readonly grid:WaterGrid=FINE_GRID){
-  this.targets=[0,1].map(()=>new THREE.WebGLRenderTarget(grid.width,grid.height,{type:THREE.FloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false}));
+ constructor(readonly grid:WaterGrid=FINE_GRID, options:CoherentWaterOptions={}){
+  this.enabled=options.enabled!==false;
+  this.fallbackHeight=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1);
+  this.fallbackHeight.needsUpdate=true;
+  this.fallbackCaustics=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
+  this.fallbackCaustics.needsUpdate=true;
+  const targetType=options.targetType??THREE.FloatType;
+  const causticType=this.enabled?THREE.HalfFloatType:THREE.UnsignedByteType;
+  const causticWidth=this.enabled?(options.causticWidth??1024):1;
+  const causticHeight=this.enabled?(options.causticHeight??512):1;
+  this.caustics=new THREE.WebGLRenderTarget(causticWidth,causticHeight,{type:causticType,depthBuffer:false});
+  this.targets=this.enabled
+   ?[0,1].map(()=>new THREE.WebGLRenderTarget(grid.width,grid.height,{type:targetType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false}))
+   :[];
   this.material.uniforms.resolution.value.set(grid.width,grid.height);
   this.material.uniforms.domainSize.value.set(grid.sizeX,grid.sizeZ);
   this.causticMaterial.uniforms.domainSize.value.set(grid.sizeX,grid.sizeZ);
@@ -87,20 +113,22 @@ export class CoherentWater {
   const diffusion=Math.min(.0018*grid.dt,stableDiffusion);
   this.material.uniforms.viscosity.value.set(diffusion*inverseDxSquared,diffusion*inverseDzSquared);
   this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.material));
-  this.causticScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2,511,255),this.causticMaterial));
+  this.causticScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2,Math.max(31,Math.floor(causticWidth/2)-1),Math.max(15,Math.floor(causticHeight/2)-1)),this.causticMaterial));
  }
- updateCaustics(renderer:THREE.WebGLRenderer){const target=renderer.getRenderTarget();this.causticMaterial.uniforms.state.value=this.texture;renderer.setRenderTarget(this.caustics);renderer.clear();renderer.render(this.causticScene,this.camera);renderer.setRenderTarget(target);}
- get texture(){return this.targets[this.index].texture;}
- dispose(){for(const target of this.targets)target.dispose();this.caustics.dispose();for(const scene of [this.scene,this.causticScene])scene.traverse(object=>{if(object instanceof THREE.Mesh)object.geometry.dispose();});this.material.dispose();this.causticMaterial.dispose();this.scaleCache.clear();}
- clear(renderer:THREE.WebGLRenderer){const target=renderer.getRenderTarget();const color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);for(const buffer of this.targets){renderer.setRenderTarget(buffer);renderer.clear();}renderer.setRenderTarget(target);renderer.setClearColor(color,alpha);this.index=0;this.scaleCache.clear();}
- private pass(renderer:THREE.WebGLRenderer,mode:number){const target=renderer.getRenderTarget();this.material.uniforms.state.value=this.texture;this.material.uniforms.mode.value=mode;this.index=1-this.index;renderer.setRenderTarget(this.targets[this.index]);renderer.render(this.scene,this.camera);renderer.setRenderTarget(target);}
+ updateCaustics(renderer:WaterRenderer){if(!this.enabled)return;const target=renderer.getRenderTarget();this.causticMaterial.uniforms.state.value=this.texture;renderer.setRenderTarget(this.caustics);renderer.clear();renderer.render(this.causticScene,this.camera);renderer.setRenderTarget(target);}
+ get texture(){return this.enabled?this.targets[this.index].texture:this.fallbackHeight;}
+ get causticTexture(){return this.enabled?this.caustics.texture:this.fallbackCaustics;}
+ dispose(){for(const target of this.targets)target.dispose();this.caustics.dispose();this.fallbackHeight.dispose();this.fallbackCaustics.dispose();for(const scene of [this.scene,this.causticScene])scene.traverse(object=>{if(object instanceof THREE.Mesh)object.geometry.dispose();});this.material.dispose();this.causticMaterial.dispose();this.scaleCache.clear();}
+ clear(renderer:WaterRenderer){if(!this.enabled)return;const target=renderer.getRenderTarget();const color=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0);for(const buffer of this.targets){renderer.setRenderTarget(buffer);renderer.clear();}renderer.setRenderTarget(target);renderer.setClearColor(color,alpha);this.index=0;this.scaleCache.clear();}
+ private pass(renderer:WaterRenderer,mode:number){if(!this.enabled)return;const target=renderer.getRenderTarget();this.material.uniforms.state.value=this.texture;this.material.uniforms.mode.value=mode;this.index=1-this.index;renderer.setRenderTarget(this.targets[this.index]);renderer.render(this.scene,this.camera);renderer.setRenderTarget(target);}
  private scale(p:Footprint){
   const key=[p.x,p.z,p.y,p.radius,p.depth,p.aspect??1,p.angle??0].join(',');
   const found=this.scaleCache.get(key);if(found!==undefined)return found;
   const value=displacementScale(p,this.grid);if(this.scaleCache.size>=64)this.scaleCache.delete(this.scaleCache.keys().next().value!);this.scaleCache.set(key,value);return value;
  }
- updateNormals(renderer:THREE.WebGLRenderer){this.pass(renderer,2);}
- step(renderer:THREE.WebGLRenderer,tick:WaterTick,updateNormals=true){
+ updateNormals(renderer:WaterRenderer){if(!this.enabled)return;this.pass(renderer,2);}
+ step(renderer:WaterRenderer,tick:WaterTick,updateNormals=true){
+  if(!this.enabled)return;
   const old=validFootprint(tick.old),next=validFootprint(tick.next),n=this.grid.substeps;
   for(let i=0;i<n;i++){
    const a=interpolateFootprint(old,next,i/n),b=interpolateFootprint(old,next,(i+1)/n);
@@ -137,5 +165,5 @@ export class CoherentWater {
   }
   if(updateNormals)this.updateNormals(renderer);
  }
- read(renderer:THREE.WebGLRenderer){const data=new Float32Array(this.grid.width*this.grid.height*4);renderer.readRenderTargetPixels(this.targets[this.index],0,0,this.grid.width,this.grid.height,data);return data;}
+ read(renderer:Pick<THREE.WebGLRenderer,'readRenderTargetPixels'>){const data=new Float32Array(this.grid.width*this.grid.height*4);renderer.readRenderTargetPixels(this.targets[this.index],0,0,this.grid.width,this.grid.height,data);return data;}
 }

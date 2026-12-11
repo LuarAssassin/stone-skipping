@@ -1,0 +1,7 @@
+{
+  "src/app/bootstrap.ts": 621,
+  "src/audio/engine.ts": 682,
+  "src/rendering/shore-foraging.ts": 1119,
+  "src/rendering/sunset-env.ts": 1093,
+  "src/simulation/physics.ts": 406
+}

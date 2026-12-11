@@ -1,161 +1,122 @@
 import * as THREE from 'three';
-import { commitRecord, updateTelemetry } from '../ui/telemetry';
+import { observeResize } from '../adapters/es2017-compat';
+import { vibrateRelease } from '../adapters/haptics';
+import { isXhsMinitool, usesSingleBarAim } from '../adapters/runtime-profile';
+import { updateTelemetry } from '../ui/telemetry';
 import { type Launch } from '../simulation/physics';
-import { Session, PLAYBACK_RATE, type ReplayMode } from './session';
-import { CameraRig, type ViewMode } from '../camera/rig';
-import { mountCameraPanel } from '../ui/camera-panel';
-import { PullThrowGesture } from '../input/pull-gesture';
-import { parseSnapshot } from '../simulation/launch-randomness';
-import { mountLaunchPanel } from '../ui/launch-panel';
+import { Session, PLAYBACK_RATE } from './session';
+import { CameraRig } from '../camera/rig';
+import { isTouchDevice, mountLakeGesture } from './lake-gesture';
+import { mountLabControls } from './lab-controls';
 import { createFeedback } from '../rendering/feedback';
 import { createWorld } from '../rendering/world';
+import { loadGraphicsMode } from '../rendering/graphics-quality';
+import { mountGraphicsControls, preferredQuality } from './graphics-controls';
+import { createLakeReadiness } from './lake-readiness';
 import { mountUI } from '../ui/panel';
+import { mountXhsOverlays } from './xhs-overlays';
 import { createBounceMarkers } from '../ui/bounce-markers';
-import { CinemaAudioEngine } from '../audio/engine';
-import { StoneBox, type StoneSpec } from '../simulation/stones';
+import { mountGameAudio } from './game-audio';
+import type { StoneSpec } from '../simulation/stones';
+import { StoneBox } from '../simulation/stone-box';
+import { browserStoneStore } from '../adapters/stone-store';
 import { createShoreForaging } from '../rendering/shore-foraging';
 import { setupDevReview } from './dev-review';
-import { getSceneTheme, loadSavedThemeId, saveThemeId, type SceneThemeId } from '../rendering/themes';
-import { getWeatherPreset, loadSavedWeatherId, saveWeatherId, type WeatherId } from '../rendering/weather';
+import type { SceneThemeId } from '../rendering/themes';
+import { mountSceneControls } from './scene-controls';
+import { mountReplayControls } from './replay-controls';
+import { mountThrowResults, type ThrowSource } from './throw-results';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const SHORE_ORIGIN = new THREE.Vector3(0, 0.24, 0);
 
-type ReplayCameraMode = 'course' | 'bullet';
-
 export function boot() {
     mountUI();
-    const world = createWorld();
+    const compactLayout = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
+    const lake = createLakeReadiness();
+    const mobileGpu = isTouchDevice() && Math.min(innerWidth, innerHeight) <= 900;
+    const graphicsMode = loadGraphicsMode();
+    const world = createWorld(preferredQuality(graphicsMode, mobileGpu), mobileGpu);
     const { camera, renderer } = world;
     const feedback = createFeedback(world);
     const bounceMarkers = createBounceMarkers();
-    const audio = new CinemaAudioEngine();
-    const stoneBox = new StoneBox(true);
+    const stoneBox = new StoneBox(browserStoneStore);
     const session = new Session();
+    const audio = mountGameAudio(session, lake);
     const rig = new CameraRig();
-    mountCameraPanel(rig, session);
-    const launch = mountLaunchPanel();
-    const { parameters, fields, syncControls } = launch;
-    const longLaunch: Launch = { speed: 24, elevation: 2, tilt: 10, roll: 0, spin: 36.7, direction: 0 };
-    const longButton = document.createElement('button');
-    longButton.textContent = '长投练习 · 无扰动';
-    longButton.id = 'long-throw';
-    longButton.type = 'button';
-    document.querySelector('.actions')!.append(longButton);
-
-    const viewSelect = document.querySelector<HTMLSelectElement>('#view')!;
-    const playbackSelect = document.querySelector<HTMLSelectElement>('#playback')!;
-    const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
-    const resultToast = document.querySelector<HTMLElement>('#result-toast')!;
-    const resultReplayCourse = document.querySelector<HTMLButtonElement>('#result-replay-course')!;
-    const resultReplayBullet = document.querySelector<HTMLButtonElement>('#result-replay-bullet')!;
-    const resultThrowAgain = document.querySelector<HTMLButtonElement>('#result-throw-again')!;
-    const resultChangeStone = document.querySelector<HTMLButtonElement>('#result-change-stone')!;
-    const gestureHud = document.querySelector<HTMLElement>('#gesture-hud')!;
-    const labToggle = document.querySelector<HTMLButtonElement>('#lab-toggle')!;
-    const audioToggle = document.querySelector<HTMLButtonElement>('#audio-toggle')!;
-    const audioIcon = document.querySelector<HTMLElement>('#audio-icon')!;
-    const audioLabel = document.querySelector<HTMLElement>('#audio-label')!;
-    const wristCursorEl = document.querySelector<HTMLElement>('#wrist-cursor')!;
-
-    // Theme & Weather switchers
-    const themeSwitcher = document.querySelector<HTMLElement>('#theme-switcher')!;
-    const themeToggle = document.querySelector<HTMLButtonElement>('#theme-toggle')!;
-    const themeLabel = document.querySelector<HTMLElement>('#theme-label')!;
-    const themeActiveSwatch = document.querySelector<HTMLElement>('#theme-active-swatch')!;
-    const sceneSubtitle = document.querySelector<HTMLElement>('#scene-subtitle')!;
-    const themeOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('.theme-option'));
-
-    const weatherSwitcher = document.querySelector<HTMLElement>('#weather-switcher')!;
-    const weatherToggle = document.querySelector<HTMLButtonElement>('#weather-toggle')!;
-    const weatherLabel = document.querySelector<HTMLElement>('#weather-label')!;
-    const weatherActiveIcon = document.querySelector<HTMLElement>('#weather-active-icon')!;
-    const weatherOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('.weather-option'));
-
-    function setThemeMenuOpen(open: boolean) {
-        themeSwitcher.classList.toggle('open', open);
-        themeToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (open) setWeatherMenuOpen(false);
-    }
-
-    function setWeatherMenuOpen(open: boolean) {
-        weatherSwitcher.classList.toggle('open', open);
-        weatherToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (open) {
-            themeSwitcher.classList.remove('open');
-            themeToggle.setAttribute('aria-expanded', 'false');
-        }
-    }
-
-    function closeHeaderMenus() {
-        setThemeMenuOpen(false);
-        setWeatherMenuOpen(false);
-    }
-
-    function applyTheme(id: SceneThemeId, persist = true) {
-        const theme = getSceneTheme(id);
-        document.documentElement.dataset.theme = theme.id;
-        world.applyTheme(theme);
-        themeLabel.textContent = theme.name;
-        themeActiveSwatch.className = `theme-swatch theme-swatch-${theme.id}`;
-        sceneSubtitle.textContent = theme.subtitle;
-        for (const btn of themeOptions) {
-            const active = btn.dataset.themeId === theme.id;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-checked', active ? 'true' : 'false');
-        }
-        if (persist) saveThemeId(theme.id);
-    }
-
-    function applyWeather(id: WeatherId, persist = true) {
-        const preset = getWeatherPreset(id);
-        world.applyWeather(preset);
-        weatherLabel.textContent = preset.name;
-        weatherActiveIcon.textContent = preset.icon;
-        for (const btn of weatherOptions) {
-            const active = btn.dataset.weatherId === preset.id;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-checked', active ? 'true' : 'false');
-        }
-        if (persist) saveWeatherId(preset.id);
-    }
-
-    applyTheme(loadSavedThemeId(), false);
-    applyWeather(loadSavedWeatherId(), false);
-
-    themeToggle.onclick = event => {
-        event.stopPropagation();
-        setThemeMenuOpen(!themeSwitcher.classList.contains('open'));
-    };
-    for (const btn of themeOptions) {
-        btn.onclick = event => {
-            event.stopPropagation();
-            applyTheme(btn.dataset.themeId as SceneThemeId);
-            setThemeMenuOpen(false);
-        };
-    }
-
-    weatherToggle.onclick = event => {
-        event.stopPropagation();
-        setWeatherMenuOpen(!weatherSwitcher.classList.contains('open'));
-    };
-    for (const btn of weatherOptions) {
-        btn.onclick = event => {
-            event.stopPropagation();
-            applyWeather(btn.dataset.weatherId as WeatherId);
-            setWeatherMenuOpen(false);
-        };
-    }
-
-    window.addEventListener('pointerdown', event => {
-        if (!(event.target instanceof Node)) return;
-        if (themeSwitcher.classList.contains('open') && !themeSwitcher.contains(event.target)) {
-            setThemeMenuOpen(false);
-        }
-        if (weatherSwitcher.classList.contains('open') && !weatherSwitcher.contains(event.target)) {
-            setWeatherMenuOpen(false);
-        }
+    const graphics = mountGraphicsControls(world, graphicsMode, mobileGpu, () => {
+        lake.waitFor(Promise.resolve(), '正在调整画质…');
     });
+    lake.waitFor(world.sunset.shoreReady, '正在准备湖岸…');
+
+    const longLaunch: Launch = { speed: 24, elevation: 2, tilt: 10, roll: 0, spin: 36.7, direction: 0 };
+    const canvas = renderer.domElement;
+    const sceneControls = mountSceneControls(world, lake.waitFor, graphics.resetSampling, restartInTheme);
+    const xhsOverlays = mountXhsOverlays(() => sceneControls.close());
+
+    let ambientTime = 0;
+    const lab = mountLabControls({
+        session,
+        rig,
+        canvas,
+        camera,
+        longLaunch,
+        onSyncHandPanel: () => syncHandPanel(),
+        onCloseSceneMenus: () => sceneControls.close(),
+        onResetGraphicsSampling: () => graphics.resetSampling(),
+        onLeaveReplay: restore => replayControls.leave(restore),
+        onSetResumeView: view => replayControls.setResumeView(view),
+        onStart: (replay, target, temp) => start(replay, target, temp),
+        onWaterProbeToggle(enabled) {
+            replayControls.leave(true);
+            gesture.cancel();
+            session.replay();
+            session.mouseMode = enabled;
+            session.mouse = undefined;
+            session.waterGeneration++;
+            session.waterTicks = [];
+            results.hide();
+            bounceMarkers.setEnabled(!enabled);
+            gesture.setVisible(!enabled);
+        },
+    });
+    const { parameters, syncControls, syncLabHud } = lab;
+
+    const replayControls = mountReplayControls(rig, lab.viewSelect, startResultReplay);
+    const results = mountThrowResults({
+        onCompare: triggerSamePowerThrow,
+        onShore: resetToShore,
+        onPickStone: openForaging,
+        onOpenDetails: replayControls.cancelAutomatic,
+        onShare: xhsOverlays ? () => {
+            const last = results.lastResult;
+            if (!last) return;
+            replayControls.cancelAutomatic();
+            xhsOverlays.openShare({
+                skips: last.skips,
+                distance: last.distance,
+                isNewBest: last.isNewBest,
+                stoneName: last.stoneName,
+                themeName: world.activeTheme.name,
+                weatherName: world.activeWeather.name,
+                frameDataUrl: world.captureFrameDataUrl(ambientTime),
+            });
+        } : undefined,
+    });
+    const firstPullHint = document.querySelector<HTMLElement>('#first-pull-hint')!;
+    let hasThrown = false;
+    function setFirstPullHint(retry = false) {
+        if (usesSingleBarAim()) {
+            firstPullHint.textContent = retry
+                ? '轻点不会投出，按住湖面拖动瞄准落点再松手'
+                : '按住湖面拖动瞄准落点，看准力度松手';
+            return;
+        }
+        firstPullHint.textContent = retry
+            ? '轻点不会投出，按住湖面下拉再松手'
+            : '按住湖面向下拉，松手投出';
+    }
+    setFirstPullHint();
 
     function syncHandPanel() {
         const stone = stoneBox.equipped;
@@ -171,51 +132,29 @@ export function boot() {
     }
 
     function applyEquippedStone(stone: StoneSpec) {
-        world.setStoneMesh(stone);
+        lake.waitFor(world.setStoneMesh(stone), '正在准备石子…');
         syncHandPanel();
     }
 
-    // Auto-replay orchestration (0.25x course replay by default, toggleable to 0.25x bullet follow)
-    let isAutoReplay = false;
-    let replayCameraMode: ReplayCameraMode = 'course';
-    let autoReplayTimer: number | undefined;
-    let replayLoopScheduled = false;
-    let preReplayView: ViewMode = 'overview';
-
-    function clearAutoReplayTimer() {
-        if (autoReplayTimer !== undefined) {
-            window.clearTimeout(autoReplayTimer);
-            autoReplayTimer = undefined;
-        }
-        replayLoopScheduled = false;
-    }
-
-    function syncReplayButtons() {
-        resultReplayCourse.classList.toggle('active', replayCameraMode === 'course');
-        resultReplayBullet.classList.toggle('active', replayCameraMode === 'bullet');
-    }
-
-    function stopAutoReplay(restoreView = true) {
-        clearAutoReplayTimer();
-        if (isAutoReplay) {
-            isAutoReplay = false;
-            if (restoreView) {
-                rig.view = preReplayView;
-                viewSelect.value = preReplayView;
-            }
-        }
-    }
-
     const shoreForaging = createShoreForaging(world.scene, world.sunset.shoreMesh, camera, renderer.domElement, stoneBox, {
+        onLoading(assets) {
+            lake.waitFor(assets, '正在准备岸边石子…');
+        },
         onEquipAndStandUp(stone) {
             applyEquippedStone(stone);
             resetToShore();
+        },
+        onTakeAndCompare(stone) {
+            applyEquippedStone(stone);
+            triggerSamePowerThrow();
+        },
+        hasCompareBaseline() {
+            return Boolean(results.lastManualLaunch);
         },
         onEquipStay(stone) {
             applyEquippedStone(stone);
         },
         onClink(mass) {
-            audio.unlock();
             audio.playStoneClink(mass);
         },
         onExit() {
@@ -234,11 +173,12 @@ export function boot() {
     applyEquippedStone(stoneBox.equipped);
 
     function openForaging() {
-        stopAutoReplay(true);
-        resultToast.classList.remove('visible', 'new-best');
-        closeHeaderMenus();
-        cancelGesture();
-        setLabOpen(false);
+        replayControls.leave(true);
+        results.hide();
+        sceneControls.close();
+        xhsOverlays?.close();
+        gesture.cancel();
+        lab.setLabOpen(false);
         shoreForaging.open();
     }
 
@@ -246,171 +186,70 @@ export function boot() {
         if (shoreForaging.isOpen()) shoreForaging.close();
         else openForaging();
     };
-    document.querySelector<HTMLButtonElement>('#open-tune')!.onclick = () => {
-        stopAutoReplay(true);
-        resultToast.classList.remove('visible', 'new-best');
-        closeHeaderMenus();
-        cancelGesture();
-        setLabOpen(false);
-        shoreForaging.openTuneCurrent(stoneBox.equipped);
-    };
-    document.querySelector<HTMLButtonElement>('#hand-spin-dir')!.onclick = () => {
-        parameters.spin = parameters.spin === 0 ? 18 : -parameters.spin;
-        syncControls();
-        syncHandPanel();
-    };
-
-    document.querySelector('#controls')!.addEventListener('input', syncHandPanel);
-    document.querySelector('#posture')!.addEventListener('input', syncHandPanel);
-
-    function syncAudioButton() {
-        const muted = audio.isMuted;
-        audioToggle.classList.toggle('muted', muted);
-        audioIcon.textContent = muted ? '🔇' : '🔊';
-        audioLabel.textContent = muted ? '静音' : '声音';
+    const openTuneBtn = document.querySelector<HTMLButtonElement>('#open-tune');
+    if (openTuneBtn) {
+        openTuneBtn.onclick = () => {
+            replayControls.leave(true);
+            results.hide();
+            sceneControls.close();
+            gesture.cancel();
+            lab.setLabOpen(false);
+            shoreForaging.openTuneCurrent(stoneBox.equipped);
+        };
     }
-    syncAudioButton();
-    audioToggle.onclick = () => {
-        audio.toggleMute();
-        syncAudioButton();
-    };
-    const unlockAudioOnce = () => audio.unlock();
-    window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
-    window.addEventListener('keydown', unlockAudioOnce, { passive: true });
-
-    function syncLabHud() {
-        pauseButton.textContent = session.paused ? '继续' : '暂停';
-    }
-
-    function setLabOpen(open: boolean) {
-        document.body.classList.toggle('lab-open', open);
-        labToggle.classList.toggle('active', open);
-    }
-
-    labToggle.onclick = () => {
-        closeHeaderMenus();
-        setLabOpen(!document.body.classList.contains('lab-open'));
-    };
-    document.querySelector<HTMLButtonElement>('#lab-close')!.onclick = () => setLabOpen(false);
-
-    // Long-throw practice lives in Lab only (uses T=0 for this throw without locking global temperature)
-    function triggerLongThrow() {
-        stopAutoReplay(false);
-        Object.assign(parameters, longLaunch);
-        syncControls();
-        syncHandPanel();
-        rig.view = 'course';
-        viewSelect.value = 'course';
-        preReplayView = 'course';
-        start(false, longLaunch, 0);
-    }
-
-    longButton.onclick = triggerLongThrow;
-
-    // Manual Lab dropdown overrides always exit auto-replay so lab inspection stays under user control
-    viewSelect.addEventListener('change', () => {
-        clearAutoReplayTimer();
-        isAutoReplay = false;
-        preReplayView = rig.view;
-        syncLabHud();
-    });
-    playbackSelect.addEventListener('change', () => {
-        clearAutoReplayTimer();
-        isAutoReplay = false;
-        syncLabHud();
-    });
-
-    const gesture = new PullThrowGesture();
-    const canvas = renderer.domElement;
-    canvas.setAttribute('aria-label', '湖面投掷区域');
-    const mouseLabel = document.createElement('label');
-    mouseLabel.className = 'mouse-water-toggle';
-    mouseLabel.innerHTML = '<input type="checkbox" id="mouse-water"> 鼠标拨水验证 · 拖动连续水面';
-    document.querySelector('.actions')!.after(mouseLabel);
-    const mouseMode = mouseLabel.querySelector<HTMLInputElement>('input')!;
-    mouseMode.onchange = () => {
-        stopAutoReplay(true);
-        cancelGesture();
-        session.replay();
-        session.mouseMode = mouseMode.checked;
-        session.mouse = undefined;
-        session.waterGeneration++;
-        session.waterTicks = [];
-        resultToast.classList.remove('visible', 'new-best');
-        bounceMarkers.setEnabled(!mouseMode.checked);
-        gestureHud.style.display = mouseMode.checked ? 'none' : '';
-    };
-    const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(kind, event => {
-        if (!mouseMode.checked) return;
-        event.stopImmediatePropagation();
-        const pointer = event as PointerEvent;
-        if (kind === 'pointerup' || kind === 'pointercancel') { session.mouse = undefined; return; }
-        if (kind === 'pointermove' && !pointer.buttons) return;
-        const box = canvas.getBoundingClientRect();
-        ray.setFromCamera(new THREE.Vector2((pointer.clientX - box.left) / box.width * 2 - 1, 1 - (pointer.clientY - box.top) / box.height * 2), camera);
-        const point = ray.ray.intersectPlane(plane, new THREE.Vector3());
-        if (point) {
-            session.mouse = { x: point.x, z: point.z, y: 0, radius: .22, depth: .075 };
-            session.paused = false;
-            syncLabHud();
-            canvas.setPointerCapture(pointer.pointerId);
-        }
-    }, true);
-
-    function cancelGesture() {
-        const pointerId = gesture.pointerId;
-        gesture.cancel();
-        if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) {
-            canvas.releasePointerCapture(pointerId);
-        }
-        world.aimGuide.hide();
-        gestureHud.classList.remove('charging', 'in-sweet');
-        document.querySelector<HTMLProgressElement>('#power')!.value = 0;
-        document.querySelector('#aim')!.textContent = '滚轮调攻角 · A/D 侧倾 · W/S 抛角 · Q/E 切旋 · Esc 取消';
-        document.querySelector<HTMLElement>('#aim-arrow')!.style.transform = 'rotate(0deg)';
-    }
-    const pointerInput = (event: PointerEvent) => ({
-        pointerId: event.pointerId,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        timeStamp: event.timeStamp > 0 ? event.timeStamp : performance.now(),
-    });
-    canvas.addEventListener('pointerdown', event => {
-        if (shoreForaging.isOpen()) return;
-        if (gesture.pointerId !== undefined) {
-            if (event.pointerId !== gesture.pointerId) cancelGesture();
-            return;
-        }
-        if (!event.isPrimary || event.button !== 0) return;
-        if (gesture.begin(pointerInput(event), canvas.getBoundingClientRect(), parameters)) {
-            closeHeaderMenus();
-            stopAutoReplay(true);
-            resultToast.classList.remove('visible', 'new-best');
-            canvas.setPointerCapture(event.pointerId);
-            event.preventDefault();
-        }
-    });
-    canvas.addEventListener('pointermove', event => gesture.move(pointerInput(event)));
-    canvas.addEventListener('pointerup', event => {
-        const active = gesture.pointerId === event.pointerId;
-        const released = gesture.release(pointerInput(event));
-        if (active) cancelGesture();
-        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-        if (released) {
-            Object.assign(parameters, released.target);
+    const spinBtn = document.querySelector<HTMLButtonElement>('#hand-spin-dir');
+    if (spinBtn) {
+        spinBtn.onclick = () => {
+            parameters.spin = parameters.spin === 0 ? 18 : -parameters.spin;
             syncControls();
             syncHandPanel();
-            start(false, released.target, launch.temperature * released.temperatureScale);
+        };
+    }
+
+    const perfectReleaseFx = document.querySelector<HTMLElement>('#perfect-release-fx');
+    const perfectReleaseBadge = document.querySelector<HTMLElement>('#perfect-release-badge');
+    function triggerPerfectReleaseFx() {
+        for (const el of [perfectReleaseFx, perfectReleaseBadge]) {
+            if (!el) continue;
+            el.classList.remove('active');
+            void el.offsetWidth;
+            el.classList.add('active');
         }
+    }
+
+    const gesture = mountLakeGesture({
+        canvas,
+        launch: parameters,
+        canAim: () => lake.ready && !shoreForaging.isOpen() && !xhsOverlays?.isOpen,
+        onAim() {
+            sceneControls.close();
+            replayControls.cancelAutomatic();
+        },
+        onCancel: () => world.aimGuide.hide(),
+        onRelease(released) {
+            const isPerfect = released.wristRelease?.timing === 'hit';
+            vibrateRelease(isPerfect);
+            if (isPerfect) {
+                audio.playPerfectRelease();
+                triggerPerfectReleaseFx();
+            }
+            Object.assign(parameters, released.target);
+            results.rememberManual(released.target);
+            syncControls();
+            syncHandPanel();
+            start(false, released.target, lab.temperature * released.temperatureScale, { release: released.wristRelease });
+        },
+        onShortTap() {
+            if (!hasThrown) {
+                setFirstPullHint(true);
+                firstPullHint.hidden = false;
+            }
+        },
     });
-    canvas.addEventListener('pointercancel', cancelGesture);
-    canvas.addEventListener('lostpointercapture', event => { if (gesture.pointerId === event.pointerId) cancelGesture(); });
-    window.addEventListener('blur', cancelGesture);
 
     // Mouse wheel on the lake quickly tunes stone pitch (tilt), or Shift+wheel tunes side bank (roll)
     canvas.addEventListener('wheel', event => {
-        if (shoreForaging.isOpen() || mouseMode.checked) return;
+        if (isXhsMinitool || shoreForaging.isOpen() || lab.mouseModeChecked) return;
         event.preventDefault();
         const step = event.deltaY < 0 ? 1 : -1;
         if (event.shiftKey) {
@@ -422,17 +261,24 @@ export function boot() {
         syncHandPanel();
     }, { passive: false });
 
+    let viewWidth = 0;
+    let viewHeight = 0;
     function resizeView() {
-        cancelGesture();
         const rect = canvas.getBoundingClientRect();
-        const width = Math.max(1, rect.width || innerWidth);
-        const height = Math.max(1, rect.height || innerHeight);
+        const width = Math.max(1, Math.round(rect.width || innerWidth));
+        const height = Math.max(1, Math.round(rect.height || innerHeight));
+        if (width === viewWidth && height === viewHeight) return;
+        // A moving browser toolbar only changes height. Keep the ongoing pull intact.
+        if (viewWidth && width !== viewWidth) gesture.cancel();
+        viewWidth = width;
+        viewHeight = height;
+        graphics.resetSampling();
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setSize(width, height, false);
-        world.post.setSize(width, height);
+        world.resizeGraphics(width, height);
+        graphics.syncStatus();
     }
-    window.addEventListener('resize', resizeView);
+    observeResize(canvas, resizeView);
     resizeView();
 
     const dev = setupDevReview({
@@ -441,187 +287,165 @@ export function boot() {
         parameters, longLaunch,
     });
 
-    let resultShownForThrow = false;
-    let lastFinishedDuration: number | undefined;
-    let heardContacts = 0;
-    let heardSink = false;
-
-    function startAutoReplay() {
+    function startResultReplay() {
         if (
-            !session.snapshot ||
+            !lake.ready || !session.snapshot ||
             session.mouseMode ||
             dev.isReferenceMode ||
             shoreForaging.isOpen() ||
+            xhsOverlays?.isOpen ||
             document.hidden ||
-            gesture.pointerId !== undefined
+            gesture.isActive
         ) return;
-        clearAutoReplayTimer();
-        if (!isAutoReplay) {
-            preReplayView = rig.view;
-        }
-        isAutoReplay = true;
-        syncReplayButtons();
-        if (!session.replay()) return;
+        graphics.applyPending(true, session.waterStrength);
+        if (!replayCurrentThrow()) return;
+        replayControls.enter();
+        results.setDetails(false);
         session.mode = 'slow';
-        playbackSelect.value = 'slow';
-        const useBullet = replayCameraMode === 'bullet';
-        rig.view = useBullet ? 'follow' : 'course';
-        viewSelect.value = rig.view;
-        heardContacts = 0;
-        heardSink = false;
+        lab.setPlayback('slow');
+        const useBullet = replayControls.bulletView;
+        audio.resetThrow();
         const lastThrow = session.snapshot!;
         const activeStone = session.sim.stone;
-        world.setStoneMesh(activeStone);
+        lake.waitFor(world.setStoneMesh(activeStone), '正在准备石子…');
         world.setStoneWet(false);
         feedback.reset();
-        const simDuration = lastFinishedDuration ?? Math.max(1.4, Math.min(4.5, lastThrow.sampled.speed * 0.165));
+        const simDuration = results.lastResult?.duration ?? Math.max(1.4, Math.min(4.5, lastThrow.sampled.speed * 0.165));
         rig.beginThrow(session.sim.p, useBullet, lastThrow.sampled.direction, camera.aspect, simDuration, PLAYBACK_RATE.slow);
-        audio.updatePlaybackState('slow', false);
-        audio.playThrow(lastThrow.sampled.speed, activeStone.mass);
+        audio.playThrowWhenReady(lastThrow.sampled.speed, activeStone.mass);
         syncLabHud();
+    }
+
+    function replayCurrentThrow() {
+        const previous = session.snapshot;
+        if (!session.replay()) return false;
+        results.replayed(previous, session.snapshot!);
+        return true;
     }
 
     function start(
         replay = false,
         target: Launch = parameters,
-        effectiveTemperature = launch.temperature,
-        overrideMode?: ReplayMode
+        effectiveTemperature = lab.temperature,
+        source: ThrowSource = {}
     ) {
-        stopAutoReplay(!replay);
-        cancelGesture();
-        mouseMode.checked = false;
-        gestureHud.style.display = '';
+        graphics.applyPending(true, session.waterStrength);
+        replayControls.leave(!replay);
+        xhsOverlays?.close();
+        gesture.cancel();
+        lab.resetMouseMode();
+        gesture.setVisible(true);
         bounceMarkers.setEnabled(true);
-        resultToast.classList.remove('visible', 'new-best');
-        resultShownForThrow = false;
-        heardContacts = 0;
-        heardSink = false;
+        results.reset();
+        audio.resetThrow();
         session.mouseMode = false;
         session.mouse = undefined;
         dev.review.side = false;
         session.diagnosticContact = undefined;
         if (replay) {
-            if (!session.replay()) return;
+            if (!replayCurrentThrow()) return;
         } else {
-            lastFinishedDuration = undefined;
             const equipped = stoneBox.equipped;
-            session.start(target, effectiveTemperature, launch.visual, equipped);
+            session.start(target, effectiveTemperature, lab.visual, equipped);
+            results.newThrow(session.snapshot!, source);
+            replayControls.onLiveThrow();
             shoreForaging.consumeEphemeralAfterThrow();
-            playbackSelect.value = 'normal';
+            lab.setPlayback('normal');
         }
-        if (overrideMode) {
-            session.mode = overrideMode;
-            playbackSelect.value = overrideMode;
-        }
+        hasThrown = true;
+        setFirstPullHint();
+        firstPullHint.hidden = true;
         const lastThrow = session.snapshot!;
         const activeStone = session.sim.stone;
-        world.setStoneMesh(activeStone);
+        lake.waitFor(world.setStoneMesh(activeStone), '正在准备石子…');
         world.setStoneWet(false);
         syncHandPanel();
-        document.querySelector<HTMLTextAreaElement>('#snapshot')!.value = JSON.stringify(session.snapshot, null, 2);
-        document.querySelector('#launch-summary')!.textContent = `本次 seed ${lastThrow.seed} · T=${lastThrow.temperature.toFixed(2)} · ${activeStone.name}\n目标 → 实际出手\n` + fields.map(([key, label, , , , unit]) => `${label} ${(lastThrow.target[key] ?? 0).toFixed(3)} → ${(lastThrow.sampled[key] ?? 0).toFixed(3)} ${unit}`).join('\n');
+        lab.showSnapshot(lastThrow, activeStone.name);
         feedback.reset();
-        const estimatedSimSeconds = lastFinishedDuration ?? Math.max(1.4, Math.min(4.5, lastThrow.sampled.speed * 0.165));
+        const estimatedSimSeconds = results.lastResult?.duration ?? Math.max(1.4, Math.min(4.5, lastThrow.sampled.speed * 0.165));
         const rate = PLAYBACK_RATE[session.mode];
         rig.beginThrow(session.sim.p, session.mode === 'bullet', lastThrow.sampled.direction, camera.aspect, estimatedSimSeconds, rate);
         audio.unlock();
-        audio.updatePlaybackState(session.mode, false);
-        audio.playThrow(lastThrow.sampled.speed, activeStone.mass);
+        audio.playThrowWhenReady(lastThrow.sampled.speed, activeStone.mass);
         dev.resetFrames();
         syncLabHud();
     }
 
     function resetToShore() {
-        stopAutoReplay(false);
-        cancelGesture();
-        mouseMode.checked = false;
-        gestureHud.style.display = '';
+        graphics.applyPending(true, session.waterStrength);
+        lake.discardCallback();
+        replayControls.leave(false);
+        xhsOverlays?.close();
+        gesture.cancel();
+        lab.resetMouseMode();
+        gesture.setVisible(true);
         bounceMarkers.setEnabled(true);
-        resultToast.classList.remove('visible', 'new-best');
-        resultShownForThrow = false;
-        heardContacts = 0;
-        heardSink = false;
+        results.reset();
+        audio.resetThrow();
         session.mouseMode = false;
         session.mouse = undefined;
         dev.review.side = false;
         session.diagnosticContact = undefined;
         session.resetToReady(parameters, stoneBox.equipped);
-        playbackSelect.value = 'normal';
+        lab.setPlayback('normal');
         rig.view = 'overview';
-        viewSelect.value = 'overview';
-        preReplayView = 'overview';
-        world.setStoneMesh(stoneBox.equipped);
+        lab.setView('overview');
+        replayControls.setResumeView('overview');
+        lake.waitFor(world.setStoneMesh(stoneBox.equipped), '正在准备石子…');
         world.setStoneWet(false);
         feedback.reset();
         rig.beginThrow(session.sim.p, false, parameters.direction, camera.aspect);
-        audio.updatePlaybackState('normal', false);
+        audio.syncPlayback();
         syncHandPanel();
         syncLabHud();
     }
 
-    // Result toast replay-mode switcher & quick actions
-    resultReplayCourse.onclick = () => {
-        replayCameraMode = 'course';
-        syncReplayButtons();
-        startAutoReplay();
-    };
-    resultReplayBullet.onclick = () => {
-        replayCameraMode = 'bullet';
-        syncReplayButtons();
-        startAutoReplay();
-    };
-    resultThrowAgain.onclick = resetToShore;
-    resultChangeStone.onclick = openForaging;
-
-    document.querySelector<HTMLButtonElement>('#throw')!.onclick = () => start();
-    document.querySelector<HTMLButtonElement>('#replay')!.onclick = () => start(true);
-    document.querySelector<HTMLButtonElement>('#copy-snapshot')!.onclick = async () => {
-        try {
-            await navigator.clipboard.writeText(JSON.stringify(session.snapshot, null, 2));
-            document.querySelector('#snapshot-message')!.textContent = '已复制';
-        } catch {
-            document.querySelector('#snapshot-message')!.textContent = '请在文本框中全选复制';
-        }
-    };
-    document.querySelector<HTMLButtonElement>('#load-snapshot')!.onclick = () => {
-        try {
-            session.snapshot = parseSnapshot(document.querySelector<HTMLTextAreaElement>('#snapshot')!.value);
-            start(true);
-            document.querySelector('#snapshot-message')!.textContent = '已载入';
-        } catch {
-            document.querySelector('#snapshot-message')!.textContent = '无效或不匹配的快照';
-        }
-    };
-    function toggle() {
-        session.paused = !session.paused;
-        syncLabHud();
+    function restartInTheme(id: SceneThemeId) {
+        resetToShore();
+        session.snapshot = undefined;
+        results.clearHistory();
+        hasThrown = false;
+        setFirstPullHint();
+        lab.clearSnapshot();
+        sceneControls.applyTheme(id);
     }
-    pauseButton.onclick = toggle;
-    document.querySelector<HTMLButtonElement>('#step')!.onclick = () => {
-        session.paused = true;
-        session.advance(1 / 120);
-        syncLabHud();
-    };
+
+    function triggerSamePowerThrow() {
+        const ref = results.lastManualLaunch ?? parameters;
+        const spinSign = parameters.spin < 0 ? -1 : 1;
+        const compareLaunch: Launch = {
+            speed: ref.speed,
+            direction: ref.direction,
+            elevation: parameters.elevation,
+            tilt: parameters.tilt,
+            roll: parameters.roll ?? 0,
+            spin: spinSign * Math.abs(ref.spin || parameters.spin || 20),
+        };
+        Object.assign(parameters, compareLaunch);
+        syncControls();
+        syncHandPanel();
+        start(false, compareLaunch, 0, { samePower: true });
+    }
+
     window.addEventListener('keydown', event => {
         if (event.code === 'Escape') {
-            if (themeSwitcher.classList.contains('open') || weatherSwitcher.classList.contains('open')) {
-                closeHeaderMenus();
-                return;
-            }
+            if (xhsOverlays?.isOpen) { xhsOverlays.close(); return; }
+            if (sceneControls.isOpen) { sceneControls.close(); return; }
             if (shoreForaging.isOpen()) {
                 if (shoreForaging.isInspecting()) shoreForaging.putBackInspected();
                 else shoreForaging.close();
                 return;
             }
-            cancelGesture();
+            gesture.cancel();
             return;
         }
+        if (isXhsMinitool) return;
         if (event.code === 'Tab') {
             if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
             event.preventDefault();
-            closeHeaderMenus();
+            sceneControls.close();
             if (shoreForaging.isOpen()) shoreForaging.close();
-            setLabOpen(!document.body.classList.contains('lab-open'));
+            lab.toggleLab();
             return;
         }
         if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, summary')) return;
@@ -636,7 +460,6 @@ export function boot() {
             const picked = stoneBox.stones[slot];
             if (picked) {
                 stoneBox.equipSaved(picked.id);
-                audio.unlock();
                 audio.playStoneClink(picked.mass);
                 applyEquippedStone(stoneBox.equipped);
                 if (shoreForaging.isOpen()) shoreForaging.close();
@@ -646,12 +469,11 @@ export function boot() {
         if (shoreForaging.isOpen()) return;
         if (event.code === 'Space') {
             event.preventDefault();
-            toggle();
+            lab.togglePause();
         } else if (event.code === 'KeyR') {
             start();
         } else if (event.code === 'KeyM') {
             audio.toggleMute();
-            syncAudioButton();
         } else if (event.code === 'KeyW') {
             parameters.elevation = clamp(parameters.elevation + 1, -12, 20);
             syncControls(); syncHandPanel();
@@ -673,9 +495,10 @@ export function boot() {
         }
     });
     document.addEventListener('visibilitychange', () => {
+        graphics.resetSampling();
         if (document.hidden) {
-            clearAutoReplayTimer();
-            cancelGesture();
+            replayControls.cancelAutomatic();
+            gesture.cancel();
             session.paused = true;
             syncLabHud();
         }
@@ -683,10 +506,8 @@ export function boot() {
 
     syncLabHud();
     syncHandPanel();
-    syncReplayButtons();
 
     let previous = performance.now();
-    let ambientTime = 0;
     let wasAiming = false;
 
     function frame(now: number) {
@@ -695,28 +516,33 @@ export function boot() {
         const raf = now - previous;
         const elapsed = Math.min(raf / 1000, .1);
         previous = now;
-        ambientTime += elapsed;
-        session.tick(elapsed);
+        if (lake.ready) session.tick(elapsed);
         const { sim, paused } = session;
-        const preview = gesture.preview(now);
+        const preview = gesture.update(now);
         const isAiming = Boolean(preview);
-        gestureHud.classList.toggle('charging', isAiming);
-        gestureHud.classList.toggle('in-sweet', Boolean(preview && preview.sweetQuality > 0.45));
+        const envRate = !paused && !shoreForaging.isOpen() && !isAiming && (replayControls.active || session.mode !== 'normal')
+            ? PLAYBACK_RATE[session.mode]
+            : 1;
+        ambientTime += elapsed * envRate;
+        const atShore = paused && !sim.ended && sim.ticks === 0 && !shoreForaging.isOpen() && !session.mouseMode && !dev.isReferenceMode;
         if (preview) {
-            document.querySelector<HTMLProgressElement>('#power')!.value = preview.power;
-            wristCursorEl.style.left = `${(preview.wristCursor * 100).toFixed(1)}%`;
-            const spinText = `${preview.target.spin < 0 ? '逆' : '顺'}${Math.abs(preview.target.spin).toFixed(0)}r/s`;
-            document.querySelector('#aim')!.textContent = `${Math.round(preview.power * 100)}% · ${preview.target.speed.toFixed(1)} m/s · 方向 ${preview.target.direction.toFixed(0)}° · ${spinText}`;
-            document.querySelector<HTMLElement>('#aim-arrow')!.style.transform = `rotate(${preview.target.direction}deg)`;
-            world.aimGuide.update(preview.target, stoneBox.equipped, preview.sweetQuality);
-            if (resultShownForThrow) resultToast.classList.remove('visible');
+            world.aimGuide.update(preview.target, stoneBox.equipped, preview.sweetQuality, preview.aimGuide);
+        } else if (atShore) {
+            world.aimGuide.showReadyHint(parameters, stoneBox.equipped, ambientTime);
         } else {
             world.aimGuide.hide();
         }
 
-        const visibleDrops = feedback.update(session, document.querySelector<HTMLInputElement>('#helpers')!.checked);
+        const visibleDrops = feedback.update(session, lab.helpersChecked);
         // Hide the active lakeside throwing stone & halo while crouching on the beach so nothing floats in the sky
         const foragingNow = shoreForaging.isOpen();
+        if (lake.ready && !document.hidden && !foragingNow && !session.mouseMode && !dev.isReferenceMode &&
+            world.waterField.mesh.material.uniforms.surfaceInspection.value === 0) {
+            graphics.sample(raf, now, !paused && !sim.ended && sim.ticks > 0);
+            if (!isAiming && (atShore || sim.ended)) graphics.applyPending(false, session.waterStrength);
+        } else {
+            graphics.resetSampling();
+        }
         if (foragingNow) {
             world.stone.visible = false;
             world.halo.visible = false;
@@ -727,7 +553,7 @@ export function boot() {
         const envTime = dev.isReferenceMode ? session.presentationTime : ambientTime;
         world.updateEnvironment(envTime);
 
-        const useBulletCam = session.mode === 'bullet' || (isAutoReplay && replayCameraMode === 'bullet');
+        const useBulletCam = session.mode === 'bullet' || (replayControls.active && replayControls.bulletView);
 
         // Camera orchestration: 3D riverbank foraging vs aiming at shore vs throwing/replay
         if (foragingNow) {
@@ -746,60 +572,43 @@ export function boot() {
             }
         }
         dev.applySideCamera(camera);
-        updateTelemetry(session, visibleDrops);
+        updateTelemetry(
+            session,
+            visibleDrops,
+            replayControls.active ? results.lastResult : undefined
+        );
 
         const rect = canvas.getBoundingClientRect();
         bounceMarkers.update(sim.contacts, camera, rect.width, rect.height, session.visualTime);
 
-        audio.updatePlaybackState(session.mode, paused || document.hidden);
-        if (!paused && !session.mouseMode && !dev.isReferenceMode) {
-            while (heardContacts < sim.contacts.length) {
-                const idx = heardContacts++;
-                const contact = sim.contacts[idx];
-                const isFinalPlunge = sim.submerged && idx === sim.contacts.length - 1;
-                if (!isFinalPlunge) {
-                    audio.playSkip(contact, idx, camera, sim.stone.mass);
-                }
-            }
-            if (sim.submerged && !heardSink) {
-                heardSink = true;
-                audio.playSink(sim.p, sim.v, sim.skips, camera, sim.stone.mass);
-            }
-        }
+        audio.update(camera, dev.isReferenceMode, !replayControls.active);
 
-        // End of a live throw -> record stats, show result card, and gently launch 0.25x course replay
-        if (sim.ended && !resultShownForThrow && !isAutoReplay && !session.mouseMode && !dev.isReferenceMode && session.snapshot) {
-            resultShownForThrow = true;
-            lastFinishedDuration = sim.time;
-            replayCameraMode = 'course';
-            syncReplayButtons();
+        if (sim.ended && !results.settled && !replayControls.active && !session.mouseMode && !dev.isReferenceMode && session.snapshot) {
+            const distance = results.finish(sim, session.snapshot);
             rig.setBulletSpanFromDuration(sim.time, PLAYBACK_RATE.slow);
-            const distance = Math.hypot(sim.p.x, sim.p.z);
             stoneBox.recordResult(sim.stone.id, sim.skips, distance);
-            const isNewBest = commitRecord(sim.skips, distance);
-            document.querySelector('#result-tag')!.textContent = sim.skips > 0 ? `${sim.stone.name} · ${sim.reason}` : `${sim.stone.name} · 未起跳落水`;
-            document.querySelector('#result-stats')!.textContent = `${sim.skips} 跳 · ${distance.toFixed(1)} m`;
-            resultToast.classList.toggle('new-best', isNewBest);
-            resultToast.classList.add('visible');
-            if (!foragingNow) {
-                autoReplayTimer = window.setTimeout(() => {
-                    autoReplayTimer = undefined;
-                    startAutoReplay();
-                }, 850);
-            }
+            xhsOverlays?.submitScore(sim.skips, distance);
+            replayControls.onResult(now);
         }
 
-        // Seamless loop at the end of an auto-replay pass
-        if (sim.ended && isAutoReplay && !replayLoopScheduled && !paused && !foragingNow && !document.hidden) {
-            replayLoopScheduled = true;
-            autoReplayTimer = window.setTimeout(() => {
-                autoReplayTimer = undefined;
-                replayLoopScheduled = false;
-                if (isAutoReplay) startAutoReplay();
-            }, 1100);
+        // Single-pass replay ends cleanly: return to 1× real time so airborne splash beads & ripples settle naturally
+        if (sim.ended && replayControls.active && !paused) {
+            session.mode = 'normal';
+            lab.setPlayback('normal');
+            replayControls.leave(true);
+            syncLabHud();
         }
+
+        const hud = isAiming ? 'aim'
+            : replayControls.active && !sim.ended ? 'replay'
+            : results.visible ? 'result'
+            : atShore || sim.ended ? 'ready' : 'flight';
+        if (document.body.dataset.throwHud !== hud) document.body.dataset.throwHud = hud;
+        firstPullHint.hidden = (isXhsMinitool || compactLayout.matches) ? hud !== 'ready' : hasThrown || isAiming || !atShore;
 
         world.post.render(envTime);
+        if (lake.afterDraw(!session.paused)) graphics.resetSampling();
+        if (lake.ready && !session.paused) replayControls.startIfDue(now);
         dev.recordFrame(raf, performance.now() - cpuStart);
     }
     requestAnimationFrame(frame);
