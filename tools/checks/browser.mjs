@@ -82,6 +82,7 @@ async function mobile() {
         viewport: { width: 390, height: 680 }, screen: { width: 390, height: 680 },
         deviceScaleFactor: 2, hasTouch: true, isMobile: true,
     });
+    page.setDefaultTimeout(timeout);
     try {
         const verify = observe(page, fujiModel);
         await page.addInitScript(({ record }) => {
@@ -190,6 +191,7 @@ async function mobile() {
 
 async function desktop(tier, label) {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    page.setDefaultTimeout(timeout);
     try {
         const verify = observe(page);
         await page.addInitScript(({ tier, record }) => {
